@@ -8,6 +8,14 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- CLI stage: real parallel `--jobs` (order-preserving, `--fail-fast`,
+  `--quiet`, duplicate-output rejection, argument validation, exit
+  codes 0/1/2) with integration tests.
+- Python stage: `macumba-svg` wheel via maturin/PyO3 with
+  `convert_mono`/`convert_color` plus encoded-bytes variants (Rust
+  decoding, no Pillow dependency, GIL released), full CLI parity with
+  the Rust binary, type stubs and Python tests.
+
 - Macumba Color Rust port (outline separation, deterministic weighted
   k-means palette, small-region merging, fills tucked under the
   outline, Mono-core tracing) against the Python v0.1.0 reference on

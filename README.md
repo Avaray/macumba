@@ -32,7 +32,8 @@ Try it in the browser: https://dav.one/macumba/
 Python:
 
     import macumba
-    result = macumba.convert_mono(rgba_bytes, width=512, height=512)
+    result = macumba.convert_mono(rgba_bytes, 512, 512)
+    result = macumba.convert_mono_bytes(png_bytes)  # decode in Rust
     svg = result["svg"]
 
 JavaScript / WebAssembly:
@@ -43,7 +44,8 @@ JavaScript / WebAssembly:
 
 ## Status
 
-Stage 3 (0.1.0, unreleased): monorepo, Rust core with both engines.
+Stage 4 (0.1.0, unreleased): monorepo, Rust core with both engines,
+parallel CLI and Python package (`macumba-svg`, CLI parity, type stubs).
 Macumba Mono (optimal-path DP, continuity, fair-curve, semantic detail
 protection, compact serializer) is at byte parity with the Python
 v2.4.0 reference on the golden mono-24 fixture set (24/24). Macumba

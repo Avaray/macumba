@@ -182,6 +182,7 @@ dependencies = [
 name = "macumba-python"
 version = "0.1.0"
 dependencies = [
+ "image",
  "macumba-core",
  "pyo3",
  "serde_json",

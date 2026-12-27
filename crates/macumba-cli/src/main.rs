@@ -1,9 +1,11 @@
-//! Macumba CLI skeleton: `macumba mono|color <input...> [options]`.
+//! Macumba CLI: `macumba mono|color <input...> [options]`.
 //! Batch walking, --jobs, --report JSON and --preview are wired; Mono
 //! conversion runs through macumba-core (Mono and Color engines).
 
+use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 
 use macumba_core::{convert_color, convert_mono, ColorConfig, Image, MonoConfig};
 
@@ -29,6 +31,8 @@ OPTIONS:
         --threshold <n>      Fixed threshold 0-255, mono (default: Otsu)
         --max-colors <n>     Palette size, color (default: 14)
         --no-smooth          Straight-line paths instead of cubic smoothing
+        --fail-fast          Stop after the first conversion error
+    -q, --quiet              Do not print per-file progress
     -h, --help               Print this help
     -V, --version            Print version
 ";
@@ -50,6 +54,8 @@ struct Args {
     preview: Option<PathBuf>,
     mono: MonoConfig,
     color: ColorConfig,
+    fail_fast: bool,
+    quiet: bool,
 }
 
 fn parse_args(argv: &[String]) -> Result<Option<Args>, String> {
@@ -63,6 +69,8 @@ fn parse_args(argv: &[String]) -> Result<Option<Args>, String> {
         preview: None,
         mono: MonoConfig::default(),
         color: ColorConfig::default(),
+        fail_fast: false,
+        quiet: false,
     };
     let mut seen_engine = false;
     let mut i = 0;
@@ -93,6 +101,8 @@ fn parse_args(argv: &[String]) -> Result<Option<Args>, String> {
             }
             "-r" | "--recursive" => args.recursive = true,
             "--no-smooth" => args.mono.smooth = false,
+            "--fail-fast" => args.fail_fast = true,
+            "-q" | "--quiet" => args.quiet = true,
             "-o" | "--output-dir" => args.output_dir = Some(next(&mut i, a)?.into()),
             "--report" => args.report = Some(next(&mut i, a)?.into()),
             "--preview" => args.preview = Some(next(&mut i, a)?.into()),
@@ -143,6 +153,18 @@ fn parse_args(argv: &[String]) -> Result<Option<Args>, String> {
             path => args.inputs.push(path.into()),
         }
         i += 1;
+    }
+    if args.mono.canvas_size == 0 {
+        return Err("--canvas must be positive".into());
+    }
+    if !(0.0..0.5).contains(&args.mono.padding_ratio) {
+        return Err("--padding must be in [0, 0.5)".into());
+    }
+    if args.mono.simplify_epsilon < 0.0 {
+        return Err("--epsilon must be non-negative".into());
+    }
+    if args.color.max_colors == 0 {
+        return Err("--max-colors must be positive".into());
     }
     if args.inputs.is_empty() {
         return Err("no inputs; try `macumba mono icon.png` or `macumba --help`".into());
@@ -250,10 +272,75 @@ fn run(args: Args) -> ExitCode {
         eprintln!("macumba: no image files found in inputs");
         return ExitCode::from(1);
     }
-    // --jobs is parsed and reported; the stage-1 skeleton converts
-    // sequentially. Parallel batching lands with the parity stage.
-    let _ = args.jobs;
-    let results: Vec<FileResult> = files.iter().map(|f| convert_file(f, &args)).collect();
+    // Duplicate output paths would race under --jobs and silently
+    // overwrite each other sequentially; reject them up front.
+    {
+        let mut seen = HashSet::new();
+        for f in &files {
+            let stem = f.file_stem().unwrap_or_default();
+            let dir = args
+                .output_dir
+                .clone()
+                .unwrap_or_else(|| f.parent().map(Path::to_path_buf).unwrap_or_default());
+            let output = dir.join(stem).with_extension("svg");
+            if !seen.insert(output.clone()) {
+                eprintln!(
+                    "macumba: duplicate output path {} (from {}); rename inputs or split batches",
+                    output.display(),
+                    f.display()
+                );
+                return ExitCode::from(2);
+            }
+        }
+    }
+    let workers = if args.jobs == 0 {
+        std::thread::available_parallelism()
+            .map(|n| n.get())
+            .unwrap_or(1)
+            .min(8)
+    } else {
+        args.jobs
+    }
+    .min(files.len().max(1));
+    let results: Vec<FileResult> = if workers <= 1 {
+        let mut out = Vec::with_capacity(files.len());
+        for f in &files {
+            let r = convert_file(f, &args);
+            let failed = r.error.is_some();
+            out.push(r);
+            if failed && args.fail_fast {
+                break;
+            }
+        }
+        out
+    } else {
+        let next = AtomicUsize::new(0);
+        let stop = AtomicBool::new(false);
+        let slots: Vec<std::sync::Mutex<Option<FileResult>>> =
+            files.iter().map(|_| std::sync::Mutex::new(None)).collect();
+        std::thread::scope(|scope| {
+            for _ in 0..workers {
+                scope.spawn(|| loop {
+                    if args.fail_fast && stop.load(Ordering::Relaxed) {
+                        break;
+                    }
+                    let idx = next.fetch_add(1, Ordering::Relaxed);
+                    if idx >= files.len() {
+                        break;
+                    }
+                    let r = convert_file(&files[idx], &args);
+                    if r.error.is_some() {
+                        stop.store(true, Ordering::Relaxed);
+                    }
+                    *slots[idx].lock().unwrap() = Some(r);
+                });
+            }
+        });
+        slots
+            .into_iter()
+            .filter_map(|s| s.into_inner().unwrap())
+            .collect()
+    };
     let mut failures = 0;
     for r in &results {
         match &r.error {
@@ -261,14 +348,18 @@ fn run(args: Args) -> ExitCode {
                 failures += 1;
                 eprintln!("macumba: {}: {e}", r.input.display());
             }
-            None => println!(
-                "{} -> {}",
-                r.input.display(),
-                r.output
-                    .as_ref()
-                    .map(|p| p.display().to_string())
-                    .unwrap_or_default()
-            ),
+            None => {
+                if !args.quiet {
+                    println!(
+                        "{} -> {}",
+                        r.input.display(),
+                        r.output
+                            .as_ref()
+                            .map(|p| p.display().to_string())
+                            .unwrap_or_default()
+                    );
+                }
+            }
         }
     }
     if let Some(report_path) = &args.report {
