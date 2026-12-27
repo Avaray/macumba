@@ -100,7 +100,18 @@ fn recursive_and_color() {
     let dir = tmpdir("recursive");
     let nested = dir.join("in/nested");
     std::fs::create_dir_all(&nested).unwrap();
-    std::fs::copy(fixture("flat-53", "19038345.png"), nested.join("flat.png")).unwrap();
+    // Synthetic flat graphic generated in code (no bundled artwork).
+    let mut img = image::RgbaImage::new(128, 128);
+    for (x, y, px) in img.enumerate_pixels_mut() {
+        *px = if x < 8 || y < 8 || x >= 120 || y >= 120 {
+            image::Rgba([20, 20, 20, 255])
+        } else if x < 64 {
+            image::Rgba([232, 119, 94, 255])
+        } else {
+            image::Rgba([94, 160, 232, 255])
+        };
+    }
+    img.save(nested.join("flat.png")).unwrap();
     let out_dir = dir.join("out");
     let out = run(&[
         "color",

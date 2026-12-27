@@ -50,10 +50,10 @@ Macumba Mono (optimal-path DP, continuity, fair-curve, semantic detail
 protection, compact serializer) is at byte parity with the Python
 v2.4.0 reference on the golden mono-24 fixture set (24/24). Macumba
 Color (outline separation, deterministic k-means palette, region
-merging, fills tucked under the outline) matches the Python v0.1.0
-reference on the golden flat-53 set: 34/53 SVG byte-identical, the
-rest within 0.1 px quantization flips, palette and metrics exact or
-within tolerance. CLI, Python and WASM bindings share the core.
+merging, fills tucked under the outline) is a faithful port of the
+Python v0.1.0 reference, gated by synthetic in-code tests; golden
+color fixtures will use the author's own graphics. CLI, Python and
+WASM bindings share the core.
 
 ## License
 

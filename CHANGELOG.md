@@ -6,6 +6,12 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Removed
+
+- Bundled flat color fixture graphics (no rights to them); Color is
+  gated by synthetic in-code tests until the author's own color
+  fixtures land. Mono-24 fixtures are the author's own.
+
 ## [0.1.0] - TBD
 
 ### Added
@@ -25,10 +31,8 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 - Macumba Color Rust port (outline separation, deterministic weighted
   k-means palette, small-region merging, fills tucked under the
-  outline, Mono-core tracing) against the Python v0.1.0 reference on
-  the golden flat-53 fixture set: 34/53 SVG byte-identical, remaining
-  19 within 0.1 px quantization flips, palette/colors/regions exact.
-- Golden flat-53 fixtures with expected SVG/metrics and a parity test.
+  outline, Mono-core tracing) against the Python v0.1.0 reference,
+  gated by synthetic in-code tests.
 - Fair-anchor least squares now uses Householder QR instead of normal
   equations (closer to NumPy's SVD; improves Mono/Color parity).
 

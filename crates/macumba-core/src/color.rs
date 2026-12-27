@@ -8,8 +8,7 @@
 //! outline with the Macumba Mono core (optimal path, line continuity,
 //! fair-curve and the compact path serializer). Fills are tucked a few
 //! pixels under the outline so smoothing cannot open white gaps between a
-//! fill and its contour. Gated by byte-identical output on the golden
-//! flat-53 fixture set.
+//! fill and its contour.
 
 use crate::port_a::{boundary_loops, clean_mask, label_components};
 use crate::port_b::{optimal_loop_path, rasterize_polygon, sample_segments};
@@ -501,8 +500,7 @@ fn lanczos_resize(
 }
 
 /// Convert a flat color raster (transparent or white background) to SVG.
-/// Faithful Rust port of the Python Macumba Color v0.1.0 prototype,
-/// gated by byte-identical output on the golden flat-53 fixture set.
+/// Faithful Rust port of the Python Macumba Color v0.1.0 prototype.
 pub fn convert_color(image: &Image<'_>, config: &ColorConfig) -> Result<Output, Error> {
     crate::validate(image)?;
     if config.canvas_size == 0 {

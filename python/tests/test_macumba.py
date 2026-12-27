@@ -65,7 +65,9 @@ def test_cli_mono_batch(tmp_path):
 
 
 def test_cli_color_and_errors(tmp_path):
-    src = FIXTURES / "flat-53" / "input" / "19038345.png"
+    # Dawid's own mono fixture doubles as a color CLI smoke input until
+    # his own color fixtures land.
+    src = FIXTURES / "mono-24" / "input" / "batch6_20261226-205430-8861_00004.png"
     assert main(["color", str(src), "-o", str(tmp_path), "-q"]) == 0
-    assert (tmp_path / "19038345.svg").exists()
+    assert (tmp_path / f"{src.stem}.svg").exists()
     assert main(["mono", str(tmp_path / "missing.png"), "-q"]) == 1

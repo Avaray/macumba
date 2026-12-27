@@ -363,7 +363,7 @@ pub(crate) fn fair_anchor(chain: &[Point], position: usize, scale: f64, window: 
     // coeffs = lstsq(design * sqrt(weights), coords * sqrt(weights)).
     // NumPy's gelsd SVD is replaced by Householder QR least squares
     // (both backward stable; the normal equations squared the
-    // condition number and flipped 0.1 px quantization on flat-53).
+    // condition number and flipped 0.1 px quantization on the former flat fixture set).
     // Only coeffs[0] (the estimate at s = 0) is used.  Python falls
     // back to the smoothed anchor on LinAlgError, mirrored here by an
     // exactly singular system.

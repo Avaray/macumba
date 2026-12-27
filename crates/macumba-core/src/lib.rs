@@ -6,8 +6,9 @@
 //! and the WebAssembly package (`macumba` on npm).
 //!
 //! Both engines are faithful Rust ports of the Python references
-//! (Macumba Mono v2.4.0, Macumba Color v0.1.0), gated by byte-identical
-//! output on the golden mono-24 and flat-53 fixture sets.
+//! (Macumba Mono v2.4.0, Macumba Color v0.1.0). Mono is gated by
+//! byte-identical output on the golden mono-24 fixture set; Color by
+//! synthetic in-code tests until the author's own color fixtures land.
 
 use std::fmt;
 
@@ -553,8 +554,7 @@ pub fn convert_mono(image: &Image<'_>, config: &MonoConfig) -> Result<Output, Er
 }
 
 /// Convert a flat color graphic to SVG. Faithful Rust port of the
-/// Python Macumba Color v0.1.0 prototype, gated by byte-identical
-/// output on the golden flat-53 fixture set.
+/// Python Macumba Color v0.1.0 prototype.
 pub fn convert_color(image: &Image<'_>, config: &ColorConfig) -> Result<Output, Error> {
     color::convert_color(image, config)
 }

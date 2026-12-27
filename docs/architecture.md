@@ -12,7 +12,7 @@ One Rust core, three thin bindings:
   (WASM + types only, no binaries). The browser decodes via Canvas.
 - `web/` — static demo for dav.one/macumba/, fully client-side.
 - `tests/fixtures/` — golden sets shared by every interface:
-  `mono-24` and `flat-53` (populated at the parity stage).
+  `mono-24` golden set; color fixtures pending Dawid's own graphics.
 
 Image decoding always belongs to the caller layer, so the core and the
 WASM bundle stay small and identical everywhere.

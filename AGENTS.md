@@ -21,9 +21,11 @@ Rules for working on Macumba, modeled on the ime project practices.
 - Keep a Changelog: every user-visible change lands in `CHANGELOG.md`
   under Unreleased in the same commit.
 - One SemVer version for the whole repo and all packages.
-- Test-first where practical; golden fixtures in `tests/fixtures/`
-  (mono-24, flat-53) gate engine changes. Fixture output changes must be
-  deliberate, reviewed and changelogged.
+- Test-first where practical; golden mono-24 fixtures in
+  `tests/fixtures/` gate Mono changes, synthetic in-code tests gate
+  Color until Dawid's own color fixtures land (the previous flat set
+  was removed: no rights to those graphics). Fixture output changes
+  must be deliberate, reviewed and changelogged.
 - `cargo fmt`, `cargo clippy -- -D warnings`, `cargo test` must pass.
 
 ## Distribution names
