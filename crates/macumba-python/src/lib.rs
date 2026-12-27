@@ -1,7 +1,6 @@
 //! Python bindings for Macumba. Distribution name on PyPI is
 //! `macumba-svg`; the import module and CLI command stay `macumba`.
-//! Stage 1: API surface wired to macumba-core Mono; Color returns the
-//! core stub error until its port stage.
+//! API surface wired to macumba-core (Mono and Color engines).
 
 use macumba_core::{convert_color, convert_mono, ColorConfig, Image, MonoConfig};
 use pyo3::exceptions::PyValueError;
@@ -83,7 +82,7 @@ fn convert_mono_py<'py>(
     output_to_dict(py, out)
 }
 
-/// Convert a flat color RGBA raster to SVG (engine port pending).
+/// Convert a flat color RGBA raster to SVG.
 #[pyfunction]
 #[pyo3(signature = (rgba, width, height, *, max_colors=14, canvas=512, padding=0.0625))]
 fn convert_color_py<'py>(

@@ -5,16 +5,13 @@
 //! The same code backs the CLI, the Python module (`macumba-svg` on PyPI)
 //! and the WebAssembly package (`macumba` on npm).
 //!
-//! Stage 1 status: the Mono pipeline implements alpha compositing on white,
-//! Otsu/fixed thresholding, small component/hole cleanup, exact pixel
-//! boundary tracing, Douglas-Peucker simplification, Catmull-Rom cubic
-//! smoothing, canvas/padding normalization and compact serialization.
-//! The optimal-path DP, continuity and fair-curve stages of the Python
-//! reference (Macumba Mono v2.4.0) are ported in the next stage, gated by
-//! byte-identical output on the golden mono-24 fixture set. Color is a
-//! typed stub returning [`Error::NotImplemented`] until its port stage.
+//! Both engines are faithful Rust ports of the Python references
+//! (Macumba Mono v2.4.0, Macumba Color v0.1.0), gated by byte-identical
+//! output on the golden mono-24 and flat-53 fixture sets.
 
 use std::fmt;
+
+mod color;
 
 #[allow(clippy::needless_range_loop)] // faithful port: index arithmetic mirrors Python
 mod port_a;
@@ -149,9 +146,23 @@ impl Default for MonoConfig {
 pub struct ColorConfig {
     pub canvas_size: u32,
     pub padding_ratio: f64,
+    /// Palette quantization.
     pub max_colors: u32,
+    pub merge_color_distance: f64,
+    /// Outline separation: pixels whose brightest channel is at most
+    /// `outline_threshold` and which are not strongly saturated count
+    /// as outline.
+    pub outline_detection: bool,
+    pub outline_threshold: i32,
+    pub outline_max_saturation: i32,
+    /// Region cleanup.
     pub min_region_area: u32,
-    pub outline: bool,
+    pub cleanup_area: u32,
+    /// Pixels each fill is expanded into the outline / neighbouring
+    /// fills before tracing, so fills tuck under the contour layer.
+    pub tuck_pixels: u32,
+    /// Mono core settings used for tracing every region.
+    pub mono: MonoConfig,
 }
 
 impl Default for ColorConfig {
@@ -160,8 +171,14 @@ impl Default for ColorConfig {
             canvas_size: 512,
             padding_ratio: 0.0625,
             max_colors: 14,
-            min_region_area: 12,
-            outline: true,
+            merge_color_distance: 20.0,
+            outline_detection: true,
+            outline_threshold: 80,
+            outline_max_saturation: 48,
+            min_region_area: 40,
+            cleanup_area: 12,
+            tuck_pixels: 3,
+            mono: MonoConfig::default(),
         }
     }
 }
@@ -197,6 +214,16 @@ pub struct Report {
     pub protected_holes: usize,
     pub median_thickness_px: f64,
     pub median_gap_px: f64,
+    /// Color engine: fill palette in layer order (empty for Mono).
+    pub palette: Vec<String>,
+    /// Color engine: outline layer color, if an outline was extracted.
+    pub outline_color: Option<String>,
+    /// Color engine: outline pixels as a fraction of the foreground.
+    pub outline_ratio: f64,
+    /// Color engine: traced layers (fills plus outline).
+    pub layer_count: usize,
+    /// Color engine: render-back mean absolute color error.
+    pub color_mae: f64,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -247,7 +274,7 @@ impl Segment {
     }
 }
 
-fn validate(image: &Image<'_>) -> Result<(), Error> {
+pub(crate) fn validate(image: &Image<'_>) -> Result<(), Error> {
     if image.width == 0 || image.height == 0 {
         return Err(Error::InvalidDimensions);
     }
@@ -506,17 +533,20 @@ pub fn convert_mono(image: &Image<'_>, config: &MonoConfig) -> Result<Output, Er
         protected_holes: cleanup.protected_hole_count,
         median_thickness_px: round_to(thickness.0, 2),
         median_gap_px: round_to(thickness.1, 2),
+        palette: Vec::new(),
+        outline_color: None,
+        outline_ratio: 0.0,
+        layer_count: 1,
+        color_mae: 0.0,
     };
     Ok(Output { svg, report })
 }
 
-/// Convert a flat color graphic to SVG. The Color engine port lands after
-/// Mono parity (see docs/roadmap.md).
-pub fn convert_color(image: &Image<'_>, _config: &ColorConfig) -> Result<Output, Error> {
-    validate(image)?;
-    Err(Error::NotImplemented(
-        "Macumba Color engine port (stage 3); Mono is available",
-    ))
+/// Convert a flat color graphic to SVG. Faithful Rust port of the
+/// Python Macumba Color v0.1.0 prototype, gated by byte-identical
+/// output on the golden flat-53 fixture set.
+pub fn convert_color(image: &Image<'_>, config: &ColorConfig) -> Result<Output, Error> {
+    color::convert_color(image, config)
 }
 
 #[cfg(test)]
@@ -680,9 +710,48 @@ mod tests {
     }
 
     #[test]
-    fn color_is_a_typed_stub_for_now() {
-        let rgba = image_from_mask(8, 8, |_, _| true);
-        assert!(matches!(
+    fn color_traces_flat_graphic_with_outline() {
+        // Red square with a black border on white background.
+        let mut rgba = Vec::new();
+        for y in 0..64u32 {
+            for x in 0..64u32 {
+                let inside = (8..56).contains(&x) && (8..56).contains(&y);
+                let border = inside && (!(12..52).contains(&x) || !(12..52).contains(&y));
+                let px: [u8; 4] = if border {
+                    [10, 10, 10, 255]
+                } else if inside {
+                    [220, 60, 60, 255]
+                } else {
+                    [255, 255, 255, 255]
+                };
+                rgba.extend_from_slice(&px);
+            }
+        }
+        let out = convert_color(
+            &Image {
+                width: 64,
+                height: 64,
+                rgba: &rgba,
+            },
+            &ColorConfig::default(),
+        )
+        .unwrap();
+        assert_eq!(out.report.engine, "color");
+        assert_eq!(out.report.algorithm, "Macumba Color");
+        assert_eq!(out.report.colors, 1);
+        assert_eq!(out.report.palette, vec!["#dc3c3c".to_string()]);
+        assert_eq!(out.report.outline_color.as_deref(), Some("#0a0a0a"));
+        assert_eq!(out.report.layer_count, 2);
+        assert!(out.svg.contains("viewBox=\"0 0 512 512\""));
+        assert!(out.svg.contains("fill=\"#dc3c3c\""));
+        assert!(out.report.render_back_iou > 0.95);
+        assert!(out.report.color_mae < 5.0);
+    }
+
+    #[test]
+    fn color_rejects_empty_foreground() {
+        let rgba = vec![0u8; 8 * 8 * 4]; // fully transparent
+        assert_eq!(
             convert_color(
                 &Image {
                     width: 8,
@@ -691,7 +760,7 @@ mod tests {
                 },
                 &ColorConfig::default()
             ),
-            Err(Error::NotImplemented(_))
-        ));
+            Err(Error::EmptyForeground)
+        );
     }
 }

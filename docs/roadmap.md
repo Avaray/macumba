@@ -12,7 +12,8 @@ or made public without Dawid's explicit signal.
 3. **CLI + Python parity** — parallel batch, preview, Python CLI UX
    parity with the Rust binary, golden fixtures through every interface.
 4. **Macumba Color port** — quantization, outline layer, region tracing.
-   Gate: flat-53 metrics within tolerance, then generated flat graphics.
+   Gate: flat-53 parity (34/53 byte-identical, palette/metrics exact
+   or within tolerance), then generated flat graphics.
 5. **WASM + web** — npm `macumba` package, demo at dav.one/macumba/.
 6. **Consumers** — stylo and honda-nodes depend on `macumba-svg` from
    PyPI; embedded engine copies are removed.

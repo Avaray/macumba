@@ -8,7 +8,7 @@ Two engines:
 - **Macumba Mono** — black-and-white silhouettes and mono-pictograms.
   One path, `fill="currentColor"`, `fill-rule="evenodd"`, Tailwind-ready.
 - **Macumba Color** — flat color graphics with thick outlines,
-  quantized palette, layered regions. *(Engine port in progress.)*
+  quantized palette, layered regions, outline on top.
 
 Macumba is specialized, not a general-purpose vectorizer. It cleans up
 AI raster noise, preserves negative space, normalizes padding and
@@ -43,11 +43,15 @@ JavaScript / WebAssembly:
 
 ## Status
 
-Stage 2 (0.1.0, unreleased): monorepo, Rust core with the full Macumba
-Mono engine (optimal-path DP, continuity, fair-curve, semantic detail
-protection, compact serializer) at byte parity with the Python v2.4.0
-reference on the golden mono-24 fixture set, CLI, Python and WASM
-bindings. Macumba Color port is next.
+Stage 3 (0.1.0, unreleased): monorepo, Rust core with both engines.
+Macumba Mono (optimal-path DP, continuity, fair-curve, semantic detail
+protection, compact serializer) is at byte parity with the Python
+v2.4.0 reference on the golden mono-24 fixture set (24/24). Macumba
+Color (outline separation, deterministic k-means palette, region
+merging, fills tucked under the outline) matches the Python v0.1.0
+reference on the golden flat-53 set: 34/53 SVG byte-identical, the
+rest within 0.1 px quantization flips, palette and metrics exact or
+within tolerance. CLI, Python and WASM bindings share the core.
 
 ## License
 

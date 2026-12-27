@@ -32,7 +32,7 @@ pub fn convert_mono_js(rgba: &[u8], width: u32, height: u32) -> Result<JsValue, 
     to_js(convert_mono(&image, &MonoConfig::default()))
 }
 
-/// Convert a flat color RGBA raster to SVG (engine port pending).
+/// Convert a flat color RGBA raster to SVG.
 #[wasm_bindgen(js_name = convertColor)]
 pub fn convert_color_js(rgba: &[u8], width: u32, height: u32) -> Result<JsValue, JsValue> {
     let image = Image {

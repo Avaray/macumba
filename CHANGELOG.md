@@ -8,6 +8,15 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- Macumba Color Rust port (outline separation, deterministic weighted
+  k-means palette, small-region merging, fills tucked under the
+  outline, Mono-core tracing) against the Python v0.1.0 reference on
+  the golden flat-53 fixture set: 34/53 SVG byte-identical, remaining
+  19 within 0.1 px quantization flips, palette/colors/regions exact.
+- Golden flat-53 fixtures with expected SVG/metrics and a parity test.
+- Fair-anchor least squares now uses Householder QR instead of normal
+  equations (closer to NumPy's SVD; improves Mono/Color parity).
+
 - Macumba Mono full Rust port (optimal-path DP, continuity, fair-curve,
   semantic detail protection, compact serializer), byte-identical to the
   Python v2.4.0 reference on the golden mono-24 fixture set (24/24 SVG).

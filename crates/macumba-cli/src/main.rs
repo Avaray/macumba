@@ -1,7 +1,6 @@
 //! Macumba CLI skeleton: `macumba mono|color <input...> [options]`.
 //! Batch walking, --jobs, --report JSON and --preview are wired; Mono
-//! conversion runs through macumba-core, Color reports the core stub error
-//! per file until the Color port stage.
+//! conversion runs through macumba-core (Mono and Color engines).
 
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;

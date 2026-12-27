@@ -361,34 +361,65 @@ pub(crate) fn fair_anchor(chain: &[Point], position: usize, scale: f64, window: 
     // weights = maximum(0.05, 1.0 - abs(s) / max(limit, 1e-9));
     // design = [1, s, s**2] (NumPy `** 2` is a plain multiplication);
     // coeffs = lstsq(design * sqrt(weights), coords * sqrt(weights)).
-    // NumPy's gelsd SVD is replaced by the normal equations solved
-    // with LU partial pivoting; only coeffs[0] (the estimate at
-    // s = 0) is used.  Python falls back to the smoothed anchor on
-    // LinAlgError, mirrored here by an exactly singular system.
+    // NumPy's gelsd SVD is replaced by Householder QR least squares
+    // (both backward stable; the normal equations squared the
+    // condition number and flipped 0.1 px quantization on flat-53).
+    // Only coeffs[0] (the estimate at s = 0) is used.  Python falls
+    // back to the smoothed anchor on LinAlgError, mirrored here by an
+    // exactly singular system.
     let sqrt_weights: Vec<f64> = offsets
         .iter()
         .map(|&s| (1.0 - s.abs() / limit.max(1e-9)).max(0.05).sqrt())
         .collect();
-    let mut normal = [[0.0f64; 3]; 3];
-    let mut rhs = [[0.0f64; 2]; 3];
-    for (i, &s) in offsets.iter().enumerate() {
-        let row = [
-            sqrt_weights[i],
-            s * sqrt_weights[i],
-            s * s * sqrt_weights[i],
-        ];
-        let target = (points[i].0 * sqrt_weights[i], points[i].1 * sqrt_weights[i]);
-        for a in 0..3 {
-            for b in 0..3 {
-                normal[a][b] += row[a] * row[b];
+    let mut a: Vec<[f64; 3]> = offsets
+        .iter()
+        .zip(&sqrt_weights)
+        .map(|(&s, &w)| [w, s * w, s * s * w])
+        .collect();
+    let mut b: Vec<[f64; 2]> = points
+        .iter()
+        .zip(&sqrt_weights)
+        .map(|(point, &w)| [point.0 * w, point.1 * w])
+        .collect();
+    let n = a.len();
+    for k in 0..3 {
+        let norm = (k..n).map(|i| a[i][k] * a[i][k]).sum::<f64>().sqrt();
+        if norm == 0.0 {
+            return smoothed_anchor(chain, position, scale);
+        }
+        let alpha = if a[k][k] >= 0.0 { -norm } else { norm };
+        let mut v: Vec<f64> = (k..n).map(|i| a[i][k]).collect();
+        v[0] -= alpha;
+        let v_norm = v.iter().map(|x| x * x).sum::<f64>().sqrt();
+        if v_norm == 0.0 {
+            continue;
+        }
+        for slot in &mut v {
+            *slot /= v_norm;
+        }
+        for j in k..3 {
+            let dot: f64 = (0..n - k).map(|i| v[i] * a[k + i][j]).sum();
+            for i in 0..n - k {
+                a[k + i][j] -= 2.0 * v[i] * dot;
             }
-            rhs[a][0] += row[a] * target.0;
-            rhs[a][1] += row[a] * target.1;
+        }
+        for j in 0..2 {
+            let dot: f64 = (0..n - k).map(|i| v[i] * b[k + i][j]).sum();
+            for i in 0..n - k {
+                b[k + i][j] -= 2.0 * v[i] * dot;
+            }
         }
     }
-    let Some(coeffs) = solve_3x3(normal, rhs) else {
-        return smoothed_anchor(chain, position, scale);
-    };
+    let mut coeffs = [[0.0f64; 2]; 3];
+    for k in (0..3).rev() {
+        if a[k][k] == 0.0 {
+            return smoothed_anchor(chain, position, scale);
+        }
+        for j in 0..2 {
+            let rest: f64 = (k + 1..3).map(|m| a[k][m] * coeffs[m][j]).sum();
+            coeffs[k][j] = (b[k][j] - rest) / a[k][k];
+        }
+    }
     let estimate = (coeffs[0][0], coeffs[0][1]);
     let mut offset = (estimate.0 - point.0, estimate.1 - point.1);
     let distance = offset.0.hypot(offset.1);
@@ -397,47 +428,6 @@ pub(crate) fn fair_anchor(chain: &[Point], position: usize, scale: f64, window: 
         offset = (offset.0 * cap / distance, offset.1 * cap / distance);
     }
     (point.0 + offset.0, point.1 + offset.1)
-}
-
-/// Solve a 3x3 system with two right-hand sides by LU with partial
-/// pivoting (LAPACK `gesv` style, as in `port_a`'s 2x2 solves).
-/// Returns `None` on an exactly zero pivot.
-fn solve_3x3(mut a: [[f64; 3]; 3], mut rhs: [[f64; 2]; 3]) -> Option<[[f64; 2]; 3]> {
-    for col in 0..3 {
-        let mut pivot = col;
-        for row in col + 1..3 {
-            if a[row][col].abs() > a[pivot][col].abs() {
-                pivot = row;
-            }
-        }
-        if a[pivot][col] == 0.0 {
-            return None;
-        }
-        if pivot != col {
-            a.swap(col, pivot);
-            rhs.swap(col, pivot);
-        }
-        for row in col + 1..3 {
-            let multiplier = a[row][col] / a[col][col];
-            for k in col..3 {
-                a[row][k] -= multiplier * a[col][k];
-            }
-            for k in 0..2 {
-                rhs[row][k] -= multiplier * rhs[col][k];
-            }
-        }
-    }
-    let mut x = [[0.0f64; 2]; 3];
-    for row in (0..3).rev() {
-        for k in 0..2 {
-            let mut value = rhs[row][k];
-            for col in row + 1..3 {
-                value -= a[row][col] * x[col][k];
-            }
-            x[row][k] = value / a[row][row];
-        }
-    }
-    Some(x)
 }
 
 /// Fit one smooth run as G1 cubic Hermite spans with predicted tangents.
@@ -1119,7 +1109,7 @@ fn pillow_round_down(f: f32) -> i32 {
 ///   `ROUND_UP` (half away from zero) of the left one to
 ///   `ROUND_DOWN` (half toward zero) of the right one, inclusive,
 ///   clipped to the image.
-fn rasterize_polygon(points: &[Point], width: usize, height: usize) -> Vec<bool> {
+pub(crate) fn rasterize_polygon(points: &[Point], width: usize, height: usize) -> Vec<bool> {
     let mut mask = vec![false; width * height];
     if points.is_empty() || width == 0 || height == 0 {
         return mask;

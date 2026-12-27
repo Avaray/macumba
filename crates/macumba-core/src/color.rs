@@ -1,0 +1,823 @@
+//! Macumba Color: raster-to-SVG vectorization for flat color graphics.
+//!
+//! Faithful Rust port of the Python Macumba Color v0.1.0 prototype. The
+//! pipeline separates the thick dark outline into its own layer, quantizes
+//! the remaining fill colors to a small palette with a deterministic
+//! weighted k-means over a color histogram, merges small noisy regions
+//! into their neighbours, then traces every color region and finally the
+//! outline with the Macumba Mono core (optimal path, line continuity,
+//! fair-curve and the compact path serializer). Fills are tucked a few
+//! pixels under the outline so smoothing cannot open white gaps between a
+//! fill and its contour. Gated by byte-identical output on the golden
+//! flat-53 fixture set.
+
+use crate::port_a::{boundary_loops, clean_mask, label_components};
+use crate::port_b::{optimal_loop_path, rasterize_polygon, sample_segments};
+use crate::port_c::{compact_path_data, quantize_segments, segments_path_data};
+use crate::{round_to, ColorConfig, Engine, Error, Image, MonoConfig, Output, Point, Report};
+
+type Rgb = [f64; 3];
+
+fn foreground(image: &Image<'_>, w: usize, h: usize) -> Vec<bool> {
+    let alpha: Vec<u8> = image
+        .rgba
+        .as_chunks::<4>()
+        .0
+        .iter()
+        .map(|px| px[3])
+        .collect();
+    let opaque = alpha.iter().filter(|&&a| a > 128).count();
+    if (opaque as f64) / (alpha.len() as f64) < 0.98 {
+        return alpha.iter().map(|&a| a > 128).collect();
+    }
+    // Fully opaque input: border-connected pixels close to the corner
+    // color are background, which keeps interior white fills intact.
+    let rgb = |x: usize, y: usize| -> Rgb {
+        let i = (y * w + x) * 4;
+        [
+            image.rgba[i] as f64,
+            image.rgba[i + 1] as f64,
+            image.rgba[i + 2] as f64,
+        ]
+    };
+    let corners = [rgb(0, 0), rgb(w - 1, 0), rgb(0, h - 1), rgb(w - 1, h - 1)];
+    let mut background_color = [0.0; 3];
+    for (channel, slot) in background_color.iter_mut().enumerate() {
+        let mut values: Vec<f64> = corners.iter().map(|c| c[channel]).collect();
+        values.sort_by(|a, b| a.partial_cmp(b).expect("finite"));
+        *slot = (values[1] + values[2]) / 2.0; // np.median of four
+    }
+    let candidate: Vec<bool> = (0..w * h)
+        .map(|i| {
+            let px = rgb(i % w, i / w);
+            let distance = (0..3)
+                .map(|c| (px[c] - background_color[c]).powi(2))
+                .sum::<f64>()
+                .sqrt();
+            distance < 28.0
+        })
+        .collect();
+    let (labels, _areas, touches) = label_components(&candidate, w, h, true);
+    let mut background = vec![false; touches.len() + 1];
+    for (index, &border) in touches.iter().enumerate() {
+        background[index + 1] = border;
+    }
+    let foreground: Vec<bool> = labels
+        .iter()
+        .map(|&label| !background[label as usize])
+        .collect();
+    let ratio = foreground.iter().filter(|&&f| f).count() as f64 / (w * h) as f64;
+    if !(0.01..=0.99).contains(&ratio) {
+        return vec![true; w * h];
+    }
+    foreground
+}
+
+fn dist2(a: &Rgb, b: &Rgb) -> f64 {
+    (0..3).map(|c| (a[c] - b[c]).powi(2)).sum()
+}
+
+fn argmin(values: &[f64]) -> usize {
+    let mut best = 0usize;
+    for (index, &value) in values.iter().enumerate().skip(1) {
+        if value < values[best] {
+            best = index;
+        }
+    }
+    best
+}
+
+fn argmax(values: &[f64]) -> usize {
+    let mut best = 0usize;
+    for (index, &value) in values.iter().enumerate().skip(1) {
+        if value > values[best] {
+            best = index;
+        }
+    }
+    best
+}
+
+/// Deterministic weighted k-means palette over a coarse histogram.
+fn quantize_palette(pixels: &[[u8; 3]], max_colors: usize, merge_distance: f64) -> Vec<Rgb> {
+    if pixels.is_empty() {
+        return Vec::new();
+    }
+    let mut keys: Vec<u32> = pixels
+        .iter()
+        .map(|px| {
+            let bins = [
+                (px[0] >> 3) as u32,
+                (px[1] >> 3) as u32,
+                (px[2] >> 3) as u32,
+            ];
+            (bins[0] << 10) | (bins[1] << 5) | bins[2]
+        })
+        .collect();
+    keys.sort_unstable();
+    let mut unique: Vec<u32> = Vec::new();
+    let mut weights: Vec<f64> = Vec::new();
+    for key in keys {
+        if unique.last() == Some(&key) {
+            *weights.last_mut().expect("weight exists") += 1.0;
+        } else {
+            unique.push(key);
+            weights.push(1.0);
+        }
+    }
+    let centers: Vec<Rgb> = unique
+        .iter()
+        .map(|&key| {
+            [
+                (((key >> 10) & 31) * 8 + 4) as f64,
+                (((key >> 5) & 31) * 8 + 4) as f64,
+                ((key & 31) * 8 + 4) as f64,
+            ]
+        })
+        .collect();
+    let count = max_colors.min(centers.len());
+    // k-means++ style seeding, deterministic: heaviest bin first, then the
+    // bin maximizing weight * squared distance to the chosen centers.
+    let mut chosen = vec![argmax(&weights)];
+    let mut min_distance: Vec<f64> = centers
+        .iter()
+        .map(|center| dist2(center, &centers[chosen[0]]))
+        .collect();
+    while chosen.len() < count {
+        let mut score: Vec<f64> = weights
+            .iter()
+            .zip(&min_distance)
+            .map(|(weight, distance)| weight * distance)
+            .collect();
+        for &index in &chosen {
+            score[index] = -1.0;
+        }
+        let next = argmax(&score);
+        if score[next] <= 0.0 {
+            break;
+        }
+        chosen.push(next);
+        for (distance, center) in min_distance.iter_mut().zip(&centers) {
+            *distance = distance.min(dist2(center, &centers[next]));
+        }
+    }
+    let mut palette: Vec<Rgb> = chosen.iter().map(|&index| centers[index]).collect();
+    let assign_centers = |palette: &[Rgb]| -> Vec<usize> {
+        centers
+            .iter()
+            .map(|center| {
+                let distances: Vec<f64> = palette.iter().map(|p| dist2(center, p)).collect();
+                argmin(&distances)
+            })
+            .collect()
+    };
+    for _ in 0..40 {
+        let assignment = assign_centers(&palette);
+        let mut updated = palette.clone();
+        for (index, slot) in updated.iter_mut().enumerate() {
+            let mut sums = [0.0; 3];
+            let mut total = 0.0;
+            for (center, (&weight, &member)) in centers.iter().zip(weights.iter().zip(&assignment))
+            {
+                if member == index {
+                    total += weight;
+                    for c in 0..3 {
+                        sums[c] += center[c] * weight;
+                    }
+                }
+            }
+            if total > 0.0 {
+                *slot = [sums[0] / total, sums[1] / total, sums[2] / total];
+            }
+        }
+        // np.allclose(updated, palette, atol=0.05), default rtol=1e-8.
+        let close = updated
+            .iter()
+            .zip(&palette)
+            .all(|(a, b)| (0..3).all(|c| (a[c] - b[c]).abs() <= 0.05 + 1e-8 * b[c].abs()));
+        palette = updated;
+        if close {
+            break;
+        }
+    }
+    // Merge palette entries that ended up perceptually identical, keeping
+    // the heavier one (shading steps of one flat color collapse here).
+    let assignment = assign_centers(&palette);
+    let mut masses = vec![0.0; palette.len()];
+    for (&weight, &member) in weights.iter().zip(&assignment) {
+        masses[member] += weight;
+    }
+    let mut order: Vec<usize> = (0..palette.len()).collect();
+    order.sort_by(|&a, &b| {
+        masses[b]
+            .partial_cmp(&masses[a])
+            .expect("finite")
+            .then(a.cmp(&b))
+    });
+    let mut kept: Vec<usize> = Vec::new();
+    for index in order {
+        if masses[index] <= 0.0 {
+            continue;
+        }
+        if kept
+            .iter()
+            .all(|&other| dist2(&palette[index], &palette[other]).sqrt() >= merge_distance)
+        {
+            kept.push(index);
+        }
+    }
+    kept.sort_unstable();
+    kept.iter().map(|&index| palette[index]).collect()
+}
+
+fn assign_colors(pixels: &[[u8; 3]], palette: &[Rgb]) -> Vec<i32> {
+    pixels
+        .iter()
+        .map(|px| {
+            let pixel = [px[0] as f64, px[1] as f64, px[2] as f64];
+            let distances: Vec<f64> = palette.iter().map(|p| dist2(&pixel, p)).collect();
+            argmin(&distances) as i32
+        })
+        .collect()
+}
+
+/// Reassign tiny fill regions to their dominant neighbouring color.
+/// `label_map` holds -1 background, -2 outline and >= 0 palette index.
+/// Returns the remaining fill region count.
+fn merge_small_regions(
+    label_map: &mut [i32],
+    w: usize,
+    h: usize,
+    color_count: usize,
+    min_area: usize,
+) -> usize {
+    for _pass in 0..3 {
+        let mut changed = false;
+        for color in 0..color_count {
+            let mask: Vec<bool> = label_map.iter().map(|&v| v == color as i32).collect();
+            if !mask.iter().any(|&m| m) {
+                continue;
+            }
+            let (components, areas, _) = label_components(&mask, w, h, true);
+            if !areas.iter().any(|&area| area < min_area) {
+                continue;
+            }
+            // Coordinates grouped by component, row-major within each.
+            let mut grouped: Vec<Vec<usize>> = vec![Vec::new(); areas.len()];
+            for (index, &label) in components.iter().enumerate() {
+                if label > 0 {
+                    grouped[(label - 1) as usize].push(index);
+                }
+            }
+            for (component, &area) in areas.iter().enumerate() {
+                if area >= min_area {
+                    continue;
+                }
+                let indices = &grouped[component];
+                let mut counts = vec![0usize; color_count];
+                let mut any = false;
+                for &index in indices {
+                    let (y, x) = (index / w, index % w);
+                    for (dy, dx) in [(1isize, 0isize), (-1, 0), (0, 1), (0, -1)] {
+                        let ny = y as isize + dy;
+                        let nx = x as isize + dx;
+                        if ny < 0 || ny >= h as isize || nx < 0 || nx >= w as isize {
+                            continue;
+                        }
+                        let value = label_map[ny as usize * w + nx as usize];
+                        if value >= 0 && value != color as i32 {
+                            counts[value as usize] += 1;
+                            any = true;
+                        }
+                    }
+                }
+                if any {
+                    // np.bincount(values).argmax(): first maximum wins.
+                    let mut target = 0usize;
+                    for (index, &count) in counts.iter().enumerate().skip(1) {
+                        if count > counts[target] {
+                            target = index;
+                        }
+                    }
+                    for &index in indices {
+                        label_map[index] = target as i32;
+                    }
+                    changed = true;
+                }
+            }
+        }
+        if !changed {
+            break;
+        }
+    }
+    let mut regions = 0usize;
+    for color in 0..color_count {
+        let mask: Vec<bool> = label_map.iter().map(|&v| v == color as i32).collect();
+        if mask.iter().any(|&m| m) {
+            let (_, areas, _) = label_components(&mask, w, h, false);
+            regions += areas.len();
+        }
+    }
+    regions
+}
+
+fn dilate_into(mask: &[bool], allowed: &[bool], w: usize, h: usize, pixels: u32) -> Vec<bool> {
+    let mut grown = mask.to_vec();
+    for _ in 0..pixels {
+        let mut neighbours = grown.clone();
+        for y in 0..h {
+            for x in 0..w {
+                if grown[y * w + x] {
+                    if y > 0 {
+                        neighbours[(y - 1) * w + x] = true;
+                    }
+                    if y + 1 < h {
+                        neighbours[(y + 1) * w + x] = true;
+                    }
+                    if x > 0 {
+                        neighbours[y * w + x - 1] = true;
+                    }
+                    if x + 1 < w {
+                        neighbours[y * w + x + 1] = true;
+                    }
+                }
+            }
+        }
+        grown = neighbours
+            .iter()
+            .zip(allowed)
+            .map(|(&n, &a)| n && a)
+            .collect();
+    }
+    grown
+}
+
+/// Trace one binary mask with the Macumba Mono core. Returns (path data,
+/// segment count, sampled polygons for render-back).
+fn trace_mask(
+    mask: &[bool],
+    w: usize,
+    h: usize,
+    transform: &dyn Fn(f64, f64) -> Point,
+    mono_config: &MonoConfig,
+    cleanup_area: u32,
+) -> (String, usize, Vec<Vec<Point>>) {
+    let cleaned;
+    let mask = if cleanup_area > 0 {
+        cleaned = clean_mask(mask, w, h, cleanup_area, (cleanup_area / 2).max(4), true).0;
+        &cleaned
+    } else {
+        mask
+    };
+    if !mask.iter().any(|&m| m) {
+        return (String::new(), 0, Vec::new());
+    }
+    let mut parts = String::new();
+    let mut polygons = Vec::new();
+    let mut segments_total = 0usize;
+    for loop_pts in boundary_loops(mask, w, h) {
+        if loop_pts.len() < 4 {
+            continue;
+        }
+        let scaled: Vec<Point> = loop_pts.iter().map(|&(x, y)| transform(x, y)).collect();
+        let area = (0..scaled.len())
+            .map(|i| {
+                let next = scaled[(i + 1) % scaled.len()];
+                scaled[i].0 * next.1 - next.0 * scaled[i].1
+            })
+            .sum::<f64>()
+            .abs()
+            / 2.0;
+        if area < 2.0 {
+            continue;
+        }
+        let (start, segments, _vertices, _info) = optimal_loop_path(&scaled, mono_config);
+        if mono_config.compact_path {
+            let (q_start, q_segments) =
+                quantize_segments(start, &segments, mono_config.compact_precision);
+            parts.push_str(&compact_path_data(
+                q_start,
+                &q_segments,
+                mono_config.compact_precision,
+            ));
+            polygons.push(sample_segments(q_start, &q_segments));
+        } else {
+            parts.push_str(&segments_path_data(start, &segments));
+            polygons.push(sample_segments(start, &segments));
+        }
+        segments_total += segments.len();
+    }
+    (parts, segments_total, polygons)
+}
+
+fn hex(color: &Rgb) -> String {
+    // Python round(): ties to even.
+    let values: Vec<i64> = color
+        .iter()
+        .map(|&channel| (channel.round_ties_even() as i64).clamp(0, 255))
+        .collect();
+    format!("#{:02x}{:02x}{:02x}", values[0], values[1], values[2])
+}
+
+fn median(values: &mut [f64]) -> f64 {
+    values.sort_by(|a, b| a.partial_cmp(b).expect("finite"));
+    let mid = values.len() / 2;
+    if values.len() % 2 == 1 {
+        values[mid]
+    } else {
+        (values[mid - 1] + values[mid]) / 2.0
+    }
+}
+
+/// Pillow-compatible-enough Lanczos3 resize of an RGBA crop, used only
+/// for the render-back reference metrics (IoU / color MAE).
+fn lanczos_resize(
+    src: &[[f64; 4]],
+    src_w: usize,
+    src_h: usize,
+    dst_w: usize,
+    dst_h: usize,
+) -> Vec<[f64; 4]> {
+    fn coefficients(src_len: usize, dst_len: usize) -> Vec<(usize, Vec<f64>)> {
+        let scale = src_len as f64 / dst_len as f64;
+        let filter_scale = scale.max(1.0);
+        let support = 3.0 * filter_scale;
+        (0..dst_len)
+            .map(|x| {
+                let center = (x as f64 + 0.5) * scale;
+                let start = ((center - support).floor() as isize).max(0) as usize;
+                let end = ((center + support).ceil() as isize).min(src_len as isize) as usize;
+                let mut weights: Vec<f64> = (start..end)
+                    .map(|i| {
+                        let t = (i as f64 + 0.5 - center) / filter_scale;
+                        if t.abs() >= 3.0 {
+                            0.0
+                        } else if t == 0.0 {
+                            1.0
+                        } else {
+                            let pi_t = std::f64::consts::PI * t;
+                            (pi_t.sin() / pi_t) * ((pi_t / 3.0).sin() / (pi_t / 3.0))
+                        }
+                    })
+                    .collect();
+                let total: f64 = weights.iter().sum();
+                if total != 0.0 {
+                    for weight in &mut weights {
+                        *weight /= total;
+                    }
+                }
+                (start, weights)
+            })
+            .collect()
+    }
+    let x_coeffs = coefficients(src_w, dst_w);
+    let mut rows = vec![[0.0; 4]; dst_w * src_h];
+    for y in 0..src_h {
+        for (x, (start, weights)) in x_coeffs.iter().enumerate() {
+            let mut acc = [0.0; 4];
+            for (offset, &weight) in weights.iter().enumerate() {
+                let px = src[y * src_w + start + offset];
+                for c in 0..4 {
+                    acc[c] += px[c] * weight;
+                }
+            }
+            rows[y * dst_w + x] = acc;
+        }
+    }
+    let y_coeffs = coefficients(src_h, dst_h);
+    let mut out = vec![[0.0; 4]; dst_w * dst_h];
+    for (y, (start, weights)) in y_coeffs.iter().enumerate() {
+        for x in 0..dst_w {
+            let mut acc = [0.0; 4];
+            for (offset, &weight) in weights.iter().enumerate() {
+                let px = rows[(start + offset) * dst_w + x];
+                for c in 0..4 {
+                    acc[c] += px[c] * weight;
+                }
+            }
+            out[y * dst_w + x] = acc;
+        }
+    }
+    out
+}
+
+/// Convert a flat color raster (transparent or white background) to SVG.
+/// Faithful Rust port of the Python Macumba Color v0.1.0 prototype,
+/// gated by byte-identical output on the golden flat-53 fixture set.
+pub fn convert_color(image: &Image<'_>, config: &ColorConfig) -> Result<Output, Error> {
+    crate::validate(image)?;
+    if config.canvas_size == 0 {
+        return Err(Error::InvalidConfig("canvas_size must be positive"));
+    }
+    if !(0.0..0.5).contains(&config.padding_ratio) {
+        return Err(Error::InvalidConfig("padding_ratio must be in [0, 0.5)"));
+    }
+    if config.max_colors < 1 {
+        return Err(Error::InvalidConfig("max_colors must be at least 1"));
+    }
+    let (w, h) = (image.width as usize, image.height as usize);
+    let rgb_at = |index: usize| -> [u8; 3] {
+        let i = index * 4;
+        [image.rgba[i], image.rgba[i + 1], image.rgba[i + 2]]
+    };
+    let foreground = foreground(image, w, h);
+    if !foreground.iter().any(|&f| f) {
+        return Err(Error::EmptyForeground);
+    }
+    let foreground_count = foreground.iter().filter(|&&f| f).count();
+
+    let mut outline: Vec<bool> = (0..w * h)
+        .map(|index| {
+            if !config.outline_detection || !foreground[index] {
+                return false;
+            }
+            let px = rgb_at(index);
+            let brightest = *px.iter().max().expect("three channels") as i32;
+            let saturation = brightest - *px.iter().min().expect("three channels") as i32;
+            brightest <= config.outline_threshold && saturation <= config.outline_max_saturation
+        })
+        .collect();
+    // A mostly-dark graphic has no separate contour layer to extract.
+    if outline.iter().filter(|&&o| o).count() as f64 > 0.65 * foreground_count as f64 {
+        outline = vec![false; w * h];
+    }
+    let fill: Vec<bool> = foreground
+        .iter()
+        .zip(&outline)
+        .map(|(&f, &o)| f && !o)
+        .collect();
+
+    let fill_pixels: Vec<[u8; 3]> = (0..w * h)
+        .filter(|&index| fill[index])
+        .map(rgb_at)
+        .collect();
+    let mut palette = quantize_palette(
+        &fill_pixels,
+        config.max_colors as usize,
+        config.merge_color_distance,
+    );
+    let mut label_map = vec![-1i32; w * h];
+    for (index, &is_outline) in outline.iter().enumerate() {
+        if is_outline {
+            label_map[index] = -2;
+        }
+    }
+    if !palette.is_empty() && !fill_pixels.is_empty() {
+        let mut assignment = assign_colors(&fill_pixels, &palette);
+        // Refine palette entries to the mean of the actual pixels they
+        // own (histogram bin centers are offset by up to 4 per channel),
+        // then reassign once against the refined palette.
+        for _ in 0..2 {
+            for (index, slot) in palette.iter_mut().enumerate() {
+                let mut sums = [0.0; 3];
+                let mut total = 0.0;
+                for (pixel, &member) in fill_pixels.iter().zip(&assignment) {
+                    if member == index as i32 {
+                        total += 1.0;
+                        for c in 0..3 {
+                            sums[c] += pixel[c] as f64;
+                        }
+                    }
+                }
+                if total > 0.0 {
+                    *slot = [sums[0] / total, sums[1] / total, sums[2] / total];
+                }
+            }
+            assignment = assign_colors(&fill_pixels, &palette);
+        }
+        let mut cursor = assignment.iter();
+        for (index, &is_fill) in fill.iter().enumerate() {
+            if is_fill {
+                label_map[index] = *cursor.next().expect("one label per fill pixel");
+            }
+        }
+    }
+    let region_count = merge_small_regions(
+        &mut label_map,
+        w,
+        h,
+        palette.len(),
+        config.min_region_area as usize,
+    );
+    let outline: Vec<bool> = label_map.iter().map(|&v| v == -2).collect();
+    let outline_count = outline.iter().filter(|&&o| o).count();
+
+    let (mut min_x, mut min_y, mut max_x, mut max_y) = (w, h, 0usize, 0usize);
+    for y in 0..h {
+        for x in 0..w {
+            if foreground[y * w + x] {
+                min_x = min_x.min(x);
+                min_y = min_y.min(y);
+                max_x = max_x.max(x + 1);
+                max_y = max_y.max(y + 1);
+            }
+        }
+    }
+    let source_width = (max_x - min_x) as f64;
+    let source_height = (max_y - min_y) as f64;
+    let canvas = config.canvas_size as f64;
+    let padding = canvas * config.padding_ratio;
+    let available = canvas - 2.0 * padding;
+    let scale = (available / source_width).min(available / source_height);
+    let offset_x = (canvas - source_width * scale) / 2.0;
+    let offset_y = (canvas - source_height * scale) / 2.0;
+    let transform = |x: f64, y: f64| -> Point {
+        (
+            (x - min_x as f64) * scale + offset_x,
+            (y - min_y as f64) * scale + offset_y,
+        )
+    };
+    let mut mono_config = config.mono.clone();
+    mono_config.canvas_size = config.canvas_size;
+
+    // (fill hex, path data, polygons); large fills first, small detail
+    // fills on top, outline last.
+    let mut layers: Vec<(String, String, Vec<Vec<Point>>)> = Vec::new();
+    let mut segment_count = 0usize;
+    let mut used_colors: Vec<String> = Vec::new();
+    let areas: Vec<usize> = (0..palette.len())
+        .map(|index| label_map.iter().filter(|&&v| v == index as i32).count())
+        .collect();
+    let mut order: Vec<usize> = (0..palette.len()).collect();
+    order.sort_by_key(|&index| std::cmp::Reverse(areas[index])); // stable, like Python
+    for index in order {
+        let mask: Vec<bool> = label_map.iter().map(|&v| v == index as i32).collect();
+        if !mask.iter().any(|&m| m) {
+            continue;
+        }
+        let tucked = dilate_into(&mask, &foreground, w, h, config.tuck_pixels);
+        let (path, segments, polygons) =
+            trace_mask(&tucked, w, h, &transform, &mono_config, config.cleanup_area);
+        if path.is_empty() {
+            continue;
+        }
+        let color = hex(&palette[index]);
+        used_colors.push(color.clone());
+        layers.push((color, path, polygons));
+        segment_count += segments;
+    }
+
+    let mut outline_color = None;
+    if outline_count > 0 {
+        let mut channels: [Vec<f64>; 3] = [Vec::new(), Vec::new(), Vec::new()];
+        for (index, &is_outline) in outline.iter().enumerate() {
+            if is_outline {
+                let px = rgb_at(index);
+                for c in 0..3 {
+                    channels[c].push(px[c] as f64);
+                }
+            }
+        }
+        let median_color = [
+            median(&mut channels[0]),
+            median(&mut channels[1]),
+            median(&mut channels[2]),
+        ];
+        outline_color = Some(hex(&median_color));
+        let (path, segments, polygons) = trace_mask(
+            &outline,
+            w,
+            h,
+            &transform,
+            &mono_config,
+            config.cleanup_area,
+        );
+        if !path.is_empty() {
+            layers.push((outline_color.clone().expect("set above"), path, polygons));
+            segment_count += segments;
+        }
+    }
+
+    let path_elements: String = layers
+        .iter()
+        .map(|(color, path, _)| {
+            format!("<path fill=\"{color}\" fill-rule=\"evenodd\" d=\"{path}\"/>")
+        })
+        .collect();
+    let svg = format!(
+        "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 {c} {c}\">{path_elements}</svg>\n",
+        c = config.canvas_size
+    );
+
+    // Render-back: rasterize the traced layers and compare with the
+    // normalized source (silhouette IoU and mean color error).
+    let canvas_usize = config.canvas_size as usize;
+    let mut rendered = vec![[0.0f64; 4]; canvas_usize * canvas_usize];
+    for (color, _path, polygons) in &layers {
+        let rgb_value = [
+            i64::from_str_radix(&color[1..3], 16).expect("hex") as f64,
+            i64::from_str_radix(&color[3..5], 16).expect("hex") as f64,
+            i64::from_str_radix(&color[5..7], 16).expect("hex") as f64,
+        ];
+        // Even-odd parity per layer: hole loops must cut out, not fill.
+        let mut parity = vec![false; canvas_usize * canvas_usize];
+        for polygon in polygons {
+            if polygon.len() < 3 {
+                continue;
+            }
+            let loop_mask = rasterize_polygon(polygon, canvas_usize, canvas_usize);
+            for (slot, &filled) in parity.iter_mut().zip(&loop_mask) {
+                *slot ^= filled;
+            }
+        }
+        for (index, &filled) in parity.iter().enumerate() {
+            if filled {
+                rendered[index] = [rgb_value[0], rgb_value[1], rgb_value[2], 255.0];
+            }
+        }
+    }
+    let crop_w = max_x - min_x;
+    let crop_h = max_y - min_y;
+    let crop: Vec<[f64; 4]> = (0..crop_h)
+        .flat_map(|y| {
+            (0..crop_w).map(move |x| {
+                let i = ((min_y + y) * w + min_x + x) * 4;
+                [
+                    image.rgba[i] as f64,
+                    image.rgba[i + 1] as f64,
+                    image.rgba[i + 2] as f64,
+                    image.rgba[i + 3] as f64,
+                ]
+            })
+        })
+        .collect();
+    // Python round(): ties to even.
+    let resized_w = ((source_width * scale).round_ties_even() as usize).max(1);
+    let resized_h = ((source_height * scale).round_ties_even() as usize).max(1);
+    let resized = lanczos_resize(&crop, crop_w, crop_h, resized_w, resized_h);
+    let mut reference = vec![[0.0f64; 4]; canvas_usize * canvas_usize];
+    let place_x = offset_x.round_ties_even() as isize;
+    let place_y = offset_y.round_ties_even() as isize;
+    for y in 0..resized_h {
+        for x in 0..resized_w {
+            let tx = place_x + x as isize;
+            let ty = place_y + y as isize;
+            if tx >= 0 && ty >= 0 && (tx as usize) < canvas_usize && (ty as usize) < canvas_usize {
+                // alpha_composite onto a transparent canvas keeps the
+                // source RGBA (Pillow rounds channels to u8).
+                let px = resized[y * resized_w + x];
+                reference[ty as usize * canvas_usize + tx as usize] =
+                    px.map(|v| v.round_ties_even().clamp(0.0, 255.0));
+            }
+        }
+    }
+    let (mut union, mut intersection, mut mae_sum) = (0usize, 0usize, 0.0f64);
+    for (rendered_px, reference_px) in rendered.iter().zip(&reference) {
+        let rendered_fg = rendered_px[3] > 128.0;
+        let reference_fg = reference_px[3] > 128.0;
+        if rendered_fg || reference_fg {
+            union += 1;
+        }
+        if rendered_fg && reference_fg {
+            intersection += 1;
+            mae_sum += (0..3)
+                .map(|c| (rendered_px[c] - reference_px[c]).abs())
+                .sum::<f64>();
+        }
+    }
+    let silhouette_iou = if union > 0 {
+        intersection as f64 / union as f64
+    } else {
+        1.0
+    };
+    let color_mae = if intersection > 0 {
+        mae_sum / (intersection as f64 * 3.0)
+    } else {
+        255.0
+    };
+
+    let report = Report {
+        algorithm: "Macumba Color",
+        algorithm_version: crate::VERSION,
+        engine: Engine::Color.as_str(),
+        width: image.width,
+        height: image.height,
+        canvas_size: config.canvas_size,
+        threshold: None,
+        foreground_ratio: round_to(foreground_count as f64 / (w * h) as f64, 6),
+        components: region_count,
+        holes: 0,
+        removed_components: 0,
+        removed_holes: 0,
+        loops: layers.iter().map(|(_, _, polygons)| polygons.len()).sum(),
+        commands: segment_count + layers.len(),
+        svg_bytes: svg.len(),
+        colors: used_colors.len(),
+        regions: region_count,
+        segment_count,
+        point_count: segment_count,
+        render_back_iou: round_to(silhouette_iou, 6),
+        continuity_accepted_loops: 0,
+        continuity_repairs: 0,
+        fair_accepted_loops: 0,
+        protected_components: 0,
+        protected_holes: 0,
+        median_thickness_px: 0.0,
+        median_gap_px: 0.0,
+        palette: used_colors,
+        outline_color,
+        outline_ratio: round_to(outline_count as f64 / foreground_count as f64, 6),
+        layer_count: layers.len(),
+        color_mae: round_to(color_mae, 3),
+    };
+    Ok(Output { svg, report })
+}
