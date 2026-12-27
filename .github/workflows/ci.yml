@@ -27,9 +27,11 @@ jobs:
         with:
           python-version: "3.12"
       - uses: dtolnay/rust-toolchain@stable
-      - run: pip install maturin
-      - run: maturin develop --manifest-path crates/macumba-python/Cargo.toml
-      - run: python -c "import macumba; print(macumba.__version__)"
+      - run: |
+          python -m venv .venv
+          .venv/bin/pip install maturin
+          VIRTUAL_ENV="$PWD/.venv" .venv/bin/maturin develop --manifest-path crates/macumba-python/Cargo.toml
+          .venv/bin/python -c "import macumba; print(macumba.__version__)"
 
   wasm:
     name: WASM build
