@@ -1,0 +1,18 @@
+[package]
+name = "macumba-core"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+homepage.workspace = true
+repository.workspace = true
+description = "Black magic for silhouettes: mono-pictogram and flat raster to clean SVG."
+keywords = ["svg", "vectorizer", "pictogram", "silhouette", "icon"]
+categories = ["multimedia::images", "graphics"]
+
+[dependencies]
+serde = { workspace = true, optional = true }
+
+[features]
+default = []
+serde = ["dep:serde"]
