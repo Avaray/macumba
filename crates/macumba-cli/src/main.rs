@@ -110,7 +110,7 @@ fn parse_args(argv: &[String]) -> Result<Option<Args>, String> {
                 args.color.canvas_size = v;
             }
             "--padding" => {
-                let v: f32 = next(&mut i, a)?
+                let v: f64 = next(&mut i, a)?
                     .parse()
                     .map_err(|_| "--padding must be a number")?;
                 args.mono.padding_ratio = v;

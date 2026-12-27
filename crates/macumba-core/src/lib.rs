@@ -14,8 +14,14 @@
 //! byte-identical output on the golden mono-24 fixture set. Color is a
 //! typed stub returning [`Error::NotImplemented`] until its port stage.
 
-use std::collections::HashMap;
 use std::fmt;
+
+#[allow(clippy::needless_range_loop)] // faithful port: index arithmetic mirrors Python
+mod port_a;
+#[allow(clippy::needless_range_loop)]
+mod port_b;
+#[allow(clippy::needless_range_loop)]
+mod port_c;
 
 pub const ALGORITHM_NAME: &str = "Macumba";
 /// Public project version. The pre-publication Python engines were
@@ -49,40 +55,46 @@ impl Engine {
 #[derive(Debug, Clone, PartialEq)]
 pub struct MonoConfig {
     pub canvas_size: u32,
-    pub padding_ratio: f32,
+    pub padding_ratio: f64,
     /// `None` = Otsu auto threshold.
     pub threshold: Option<u8>,
     pub min_component_area: u32,
     pub min_hole_area: u32,
-    pub simplify_epsilon: f32,
+    pub simplify_epsilon: f64,
     pub smooth: bool,
     pub corner_detection: bool,
-    pub corner_angle: f32,
+    pub corner_angle: f64,
     pub limit_curve_offset: bool,
-    pub max_curve_offset: f32,
+    pub max_curve_offset: f64,
     pub segment_length_smoothing: bool,
     pub bezier_fitting: bool,
     pub render_back_selection: bool,
     pub optimal_path: bool,
-    pub optimal_path_penalty: f32,
+    pub optimal_path_penalty: f64,
     pub optimal_path_max_span: u32,
-    pub optimal_curve_deviation: f32,
+    pub optimal_curve_deviation: f64,
     pub continuity: bool,
-    pub continuity_tolerance: f32,
-    pub continuity_min_run: f32,
+    pub continuity_tolerance: f64,
+    pub continuity_min_run: f64,
     pub compact_path: bool,
-    pub compact_precision: f32,
+    pub compact_precision: f64,
     pub mdl_merge: bool,
     pub curve_fairness: bool,
-    pub fairness_iou_budget: f32,
+    pub fairness_iou_budget: f64,
     pub intent_dp: bool,
     pub coverage_sdf: bool,
     pub semantic_detail_protection: bool,
     pub collection_grammar: bool,
     pub small_size_polish: bool,
     pub fair_curve: bool,
-    pub fair_curve_tolerance: f32,
-    pub fair_curve_window: f32,
+    pub fair_curve_tolerance: f64,
+    pub fair_curve_window: f64,
+    pub mdl_merge_tolerance: f64,
+    pub mdl_merge_weight: f64,
+    pub intent_dp_byte_weight: f64,
+    pub intent_dp_curvature_weight: f64,
+    pub intent_dp_coverage: bool,
+    pub collection_prior: Option<(f64, f64)>,
 }
 
 impl Default for MonoConfig {
@@ -122,6 +134,12 @@ impl Default for MonoConfig {
             fair_curve: true,
             fair_curve_tolerance: 1.6,
             fair_curve_window: 12.0,
+            mdl_merge_tolerance: 0.9,
+            mdl_merge_weight: 0.5,
+            intent_dp_byte_weight: 1.5,
+            intent_dp_curvature_weight: 0.05,
+            intent_dp_coverage: false,
+            collection_prior: None,
         }
     }
 }
@@ -130,7 +148,7 @@ impl Default for MonoConfig {
 #[derive(Debug, Clone, PartialEq)]
 pub struct ColorConfig {
     pub canvas_size: u32,
-    pub padding_ratio: f32,
+    pub padding_ratio: f64,
     pub max_colors: u32,
     pub min_region_area: u32,
     pub outline: bool,
@@ -159,7 +177,7 @@ pub struct Report {
     pub height: u32,
     pub canvas_size: u32,
     pub threshold: Option<u8>,
-    pub foreground_ratio: f32,
+    pub foreground_ratio: f64,
     pub components: usize,
     pub holes: usize,
     pub removed_components: usize,
@@ -169,6 +187,16 @@ pub struct Report {
     pub svg_bytes: usize,
     pub colors: usize,
     pub regions: usize,
+    pub segment_count: usize,
+    pub point_count: usize,
+    pub render_back_iou: f64,
+    pub continuity_accepted_loops: usize,
+    pub continuity_repairs: usize,
+    pub fair_accepted_loops: usize,
+    pub protected_components: usize,
+    pub protected_holes: usize,
+    pub median_thickness_px: f64,
+    pub median_gap_px: f64,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -202,7 +230,22 @@ impl fmt::Display for Error {
 
 impl std::error::Error for Error {}
 
-type Point = (f32, f32);
+pub type Point = (f64, f64);
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum Segment {
+    Line(Point),
+    Quad(Point, Point),
+    Cubic(Point, Point, Point),
+}
+
+impl Segment {
+    pub fn end(&self) -> Point {
+        match *self {
+            Segment::Line(p) | Segment::Quad(_, p) | Segment::Cubic(_, _, p) => p,
+        }
+    }
+}
 
 fn validate(image: &Image<'_>) -> Result<(), Error> {
     if image.width == 0 || image.height == 0 {
@@ -218,377 +261,219 @@ fn validate(image: &Image<'_>) -> Result<(), Error> {
     Ok(())
 }
 
-/// Composite RGBA on white and convert to grayscale (ITU-R BT.601 luma,
-/// matching Pillow's `convert("L")` closely enough for thresholding).
-#[allow(clippy::chunks_exact_to_as_chunks)]
+/// Composite RGBA on white (Pillow `alpha_composite` rounding) and convert
+/// to grayscale with Pillow's ITU-R BT.601 fixed-point luma.
 fn to_gray(image: &Image<'_>) -> Vec<u8> {
     image
         .rgba
-        .chunks_exact(4)
+        .as_chunks::<4>()
+        .0
+        .iter()
         .map(|px| {
             let a = px[3] as u32;
-            let comp = |c: u8| (c as u32 * a + 255 * (255 - a)) / 255;
+            let comp = |c: u8| (c as u32 * a + 255 * (255 - a) + 127) / 255;
             let (r, g, b) = (comp(px[0]), comp(px[1]), comp(px[2]));
-            ((r * 299 + g * 587 + b * 114 + 500) / 1000) as u8
+            ((r * 19595 + g * 38470 + b * 7471 + 0x8000) >> 16) as u8
         })
         .collect()
 }
 
-/// Otsu threshold, returned as the first foreground-exclusive level:
-/// foreground is `gray < threshold`. Mirrors the Python reference.
-fn otsu_threshold(gray: &[u8]) -> u8 {
-    let mut histogram = [0f64; 256];
-    for &v in gray {
-        histogram[v as usize] += 1.0;
-    }
-    let total = gray.len() as f64;
-    let mut best = (0usize, -1f64);
-    let (mut omega, mut mean_acc) = (0f64, 0f64);
-    let global_mean: f64 = histogram
-        .iter()
-        .enumerate()
-        .map(|(i, &h)| i as f64 * h / total)
-        .sum();
-    for (i, &h) in histogram.iter().enumerate() {
-        let p = h / total;
-        omega += p;
-        mean_acc += i as f64 * p;
-        let denom = omega * (1.0 - omega);
-        if denom > 0.0 {
-            let between = (global_mean * omega - mean_acc).powi(2) / denom;
-            if between > best.1 {
-                best = (i, between);
-            }
-        }
-    }
-    (best.0 + 1).min(255) as u8
-}
-
-/// Label 4-connected components of `mask`. Returns labels (-1 = not in mask),
-/// areas, and whether each component touches the image border.
-fn label_components(mask: &[bool], w: usize, h: usize) -> (Vec<i32>, Vec<usize>, Vec<bool>) {
-    let mut labels = vec![-1i32; w * h];
-    let mut areas = Vec::new();
-    let mut touches = Vec::new();
-    let mut stack = Vec::new();
-    for start in 0..w * h {
-        if !mask[start] || labels[start] >= 0 {
-            continue;
-        }
-        let id = areas.len() as i32;
-        let (mut area, mut border) = (0usize, false);
-        stack.push(start);
-        labels[start] = id;
-        while let Some(idx) = stack.pop() {
-            area += 1;
-            let (x, y) = (idx % w, idx / w);
-            if x == 0 || y == 0 || x + 1 == w || y + 1 == h {
-                border = true;
-            }
-            let neighbors = [
-                (x > 0).then(|| idx - 1),
-                (x + 1 < w).then(|| idx + 1),
-                (y > 0).then(|| idx - w),
-                (y + 1 < h).then(|| idx + w),
-            ];
-            for n in neighbors.into_iter().flatten() {
-                if mask[n] && labels[n] < 0 {
-                    labels[n] = id;
-                    stack.push(n);
-                }
-            }
-        }
-        areas.push(area);
-        touches.push(border);
-    }
-    (labels, areas, touches)
-}
-
-/// Remove foreground components smaller than `min_component_area` and fill
-/// holes (background components not touching the border) smaller than
-/// `min_hole_area`. Returns (components kept, holes kept, removed, filled).
-fn clean_mask(
-    mask: &mut [bool],
-    w: usize,
-    h: usize,
-    min_component_area: u32,
-    min_hole_area: u32,
-) -> (usize, usize, usize, usize) {
-    let (labels, areas, _) = label_components(mask, w, h);
-    let mut removed = 0;
-    let mut kept = 0;
-    for (id, &area) in areas.iter().enumerate() {
-        if (area as u32) < min_component_area {
-            removed += 1;
-            for (idx, &l) in labels.iter().enumerate() {
-                if l == id as i32 {
-                    mask[idx] = false;
-                }
-            }
-        } else {
-            kept += 1;
-        }
-    }
-    let inverted: Vec<bool> = mask.iter().map(|&m| !m).collect();
-    let (labels, areas, touches) = label_components(&inverted, w, h);
-    let (mut holes, mut filled) = (0, 0);
-    for (id, &area) in areas.iter().enumerate() {
-        if touches[id] {
-            continue;
-        }
-        if (area as u32) < min_hole_area {
-            filled += 1;
-            for (idx, &l) in labels.iter().enumerate() {
-                if l == id as i32 {
-                    mask[idx] = true;
-                }
-            }
-        } else {
-            holes += 1;
-        }
-    }
-    (kept, holes, removed, filled)
-}
-
-/// Trace exact pixel-boundary loops of the mask. Vertices are integer grid
-/// points; loops are closed (last point connects back to the first).
-fn trace_loops(mask: &[bool], w: usize, h: usize) -> Vec<Vec<Point>> {
-    // Directed boundary edges, foreground kept on the left while walking.
-    // Key: start vertex; value: list of end vertices.
-    let mut edges: HashMap<(i32, i32), Vec<(i32, i32)>> = HashMap::new();
-    let fg = |x: i32, y: i32| -> bool {
-        x >= 0
-            && y >= 0
-            && (x as usize) < w
-            && (y as usize) < h
-            && mask[y as usize * w + x as usize]
-    };
-    for y in 0..h as i32 {
-        for x in 0..w as i32 {
-            if !fg(x, y) {
-                continue;
-            }
-            if !fg(x, y - 1) {
-                edges.entry((x + 1, y)).or_default().push((x, y));
-            }
-            if !fg(x, y + 1) {
-                edges.entry((x, y + 1)).or_default().push((x + 1, y + 1));
-            }
-            if !fg(x - 1, y) {
-                edges.entry((x, y)).or_default().push((x, y + 1));
-            }
-            if !fg(x + 1, y) {
-                edges.entry((x + 1, y + 1)).or_default().push((x + 1, y));
-            }
-        }
-    }
-    let mut loops = Vec::new();
-    while let Some(&start) = edges.keys().next() {
-        let mut loop_pts = vec![start];
-        let mut current = start;
-        let mut closed = false;
-        while !closed {
-            let Some(nexts) = edges.get_mut(&current) else {
-                break;
-            };
-            let Some(next) = nexts.pop() else { break };
-            if nexts.is_empty() {
-                edges.remove(&current);
-            }
-            if next == start {
-                closed = true;
-            } else {
-                loop_pts.push(next);
-                current = next;
-            }
-        }
-        if loop_pts.len() >= 4 {
-            loops.push(
-                loop_pts
-                    .into_iter()
-                    .map(|(x, y)| (x as f32, y as f32))
-                    .collect(),
-            );
-        }
-    }
-    loops
-}
-
-fn point_line_distance(p: Point, a: Point, b: Point) -> f32 {
-    let (dx, dy) = (b.0 - a.0, b.1 - a.1);
-    let len2 = dx * dx + dy * dy;
-    if len2 == 0.0 {
-        return ((p.0 - a.0).powi(2) + (p.1 - a.1).powi(2)).sqrt();
-    }
-    ((p.0 - a.0) * dy - (p.1 - a.1) * dx).abs() / len2.sqrt()
-}
-
-fn simplify_open(points: &[Point], epsilon: f32, out: &mut Vec<Point>) {
-    if points.len() <= 2 {
-        out.extend_from_slice(points);
-        return;
-    }
-    let (a, b) = (points[0], points[points.len() - 1]);
-    let (mut max_d, mut max_i) = (0f32, 0usize);
-    for (i, &p) in points.iter().enumerate().take(points.len() - 1).skip(1) {
-        let d = point_line_distance(p, a, b);
-        if d > max_d {
-            max_d = d;
-            max_i = i;
-        }
-    }
-    if max_d <= epsilon {
-        out.push(a);
-        out.push(b);
-    } else {
-        let mut left = Vec::new();
-        simplify_open(&points[..=max_i], epsilon, &mut left);
-        out.extend_from_slice(&left[..left.len() - 1]);
-        simplify_open(&points[max_i..], epsilon, out);
-    }
-}
-
-/// Douglas-Peucker for a closed loop, split at the farthest point pair axis.
-fn simplify_closed(points: &[Point], epsilon: f32) -> Vec<Point> {
-    if points.len() <= 4 || epsilon <= 0.0 {
-        return points.to_vec();
-    }
-    let anchor = points[0];
-    let (mut far_i, mut far_d) = (0usize, 0f32);
-    for (i, &p) in points.iter().enumerate() {
-        let d = (p.0 - anchor.0).powi(2) + (p.1 - anchor.1).powi(2);
-        if d > far_d {
-            far_d = d;
-            far_i = i;
-        }
-    }
-    let mut chain_a: Vec<Point> = points[..=far_i].to_vec();
-    let mut chain_b: Vec<Point> = points[far_i..].to_vec();
-    chain_b.push(anchor);
-    let (mut sa, mut sb) = (Vec::new(), Vec::new());
-    simplify_open(&chain_a, epsilon, &mut sa);
-    simplify_open(&chain_b, epsilon, &mut sb);
-    chain_a.clear();
-    chain_b.clear();
-    sa.truncate(sa.len().saturating_sub(1));
-    sb.truncate(sb.len().saturating_sub(1));
-    sa.extend(sb);
-    sa
-}
-
-fn fmt_num(v: f32) -> String {
-    let r = (v * 10.0).round() / 10.0;
-    if r == r.trunc() {
-        format!("{}", r as i64)
-    } else {
-        format!("{r:.1}")
-    }
-}
-
-/// Serialize one loop as compact path data. Smooth loops use Catmull-Rom
-/// splines converted to cubic Beziers; sharp loops use straight lines.
-fn loop_to_path(points: &[Point], smooth: bool, commands: &mut usize) -> String {
-    let n = points.len();
-    if n < 3 {
-        return String::new();
-    }
-    let mut d = format!("M{} {}", fmt_num(points[0].0), fmt_num(points[0].1));
-    *commands += 1;
-    if smooth && n >= 4 {
-        for i in 0..n {
-            let p0 = points[(i + n - 1) % n];
-            let p1 = points[i];
-            let p2 = points[(i + 1) % n];
-            let p3 = points[(i + 2) % n];
-            let c1 = (p1.0 + (p2.0 - p0.0) / 6.0, p1.1 + (p2.1 - p0.1) / 6.0);
-            let c2 = (p2.0 - (p3.0 - p1.0) / 6.0, p2.1 - (p3.1 - p1.1) / 6.0);
-            d.push_str(&format!(
-                "C{} {} {} {} {} {}",
-                fmt_num(c1.0),
-                fmt_num(c1.1),
-                fmt_num(c2.0),
-                fmt_num(c2.1),
-                fmt_num(p2.0),
-                fmt_num(p2.1)
-            ));
-            *commands += 1;
-        }
-    } else {
-        for p in &points[1..] {
-            d.push_str(&format!("L{} {}", fmt_num(p.0), fmt_num(p.1)));
-            *commands += 1;
-        }
-    }
-    d.push('Z');
-    *commands += 1;
-    d
+fn round_to(value: f64, decimals: i32) -> f64 {
+    let factor = 10f64.powi(decimals);
+    (value * factor).round_ties_even() / factor
 }
 
 /// Convert a black-and-white silhouette / mono-pictogram raster to SVG.
+/// Faithful Rust port of the Python Macumba Mono v2.4.0 engine, gated by
+/// byte-identical output on the golden mono-24 fixture set. Opt-in
+/// candidates that never passed their gate (intent DP, coverage/SDF,
+/// collection grammar, small-size polish) return `NotImplemented`.
 pub fn convert_mono(image: &Image<'_>, config: &MonoConfig) -> Result<Output, Error> {
     validate(image)?;
+    if config.intent_dp {
+        return Err(Error::NotImplemented("intent DP candidate"));
+    }
+    if config.coverage_sdf {
+        return Err(Error::NotImplemented("coverage/SDF candidate"));
+    }
+    if config.collection_grammar {
+        return Err(Error::NotImplemented("collection grammar candidate"));
+    }
+    if config.small_size_polish {
+        return Err(Error::NotImplemented("small-size polish candidate"));
+    }
     if config.canvas_size == 0 {
         return Err(Error::InvalidConfig("canvas_size must be positive"));
     }
     if !(0.0..0.5).contains(&config.padding_ratio) {
         return Err(Error::InvalidConfig("padding_ratio must be in [0, 0.5)"));
     }
+    if !(0.0 < config.corner_angle && config.corner_angle < 180.0) {
+        return Err(Error::InvalidConfig(
+            "corner_angle must be between 0 and 180",
+        ));
+    }
+    for (value, name) in [
+        (config.max_curve_offset, "max_curve_offset"),
+        (config.optimal_path_penalty, "optimal_path_penalty"),
+        (config.optimal_curve_deviation, "optimal_curve_deviation"),
+        (config.continuity_tolerance, "continuity_tolerance"),
+        (config.continuity_min_run, "continuity_min_run"),
+        (config.mdl_merge_tolerance, "mdl_merge_tolerance"),
+        (config.mdl_merge_weight, "mdl_merge_weight"),
+        (config.fairness_iou_budget, "fairness_iou_budget"),
+        (config.fair_curve_tolerance, "fair_curve_tolerance"),
+    ] {
+        if value < 0.0 {
+            return Err(Error::InvalidConfig(match name {
+                "max_curve_offset" => "max_curve_offset must not be negative",
+                "optimal_path_penalty" => "optimal_path_penalty must not be negative",
+                "optimal_curve_deviation" => "optimal_curve_deviation must not be negative",
+                "continuity_tolerance" => "continuity_tolerance must not be negative",
+                "continuity_min_run" => "continuity_min_run must not be negative",
+                "mdl_merge_tolerance" => "mdl_merge_tolerance must not be negative",
+                "mdl_merge_weight" => "mdl_merge_weight must not be negative",
+                "fairness_iou_budget" => "fairness_iou_budget must not be negative",
+                _ => "fair_curve_tolerance must not be negative",
+            }));
+        }
+    }
+    if config.optimal_path_max_span < 2 {
+        return Err(Error::InvalidConfig(
+            "optimal_path_max_span must be at least 2",
+        ));
+    }
+    if config.compact_precision <= 0.0 {
+        return Err(Error::InvalidConfig("compact_precision must be positive"));
+    }
+    if config.fair_curve_window <= 0.0 {
+        return Err(Error::InvalidConfig("fair_curve_window must be positive"));
+    }
+
     let (w, h) = (image.width as usize, image.height as usize);
     let gray = to_gray(image);
-    let threshold = config.threshold.unwrap_or_else(|| otsu_threshold(&gray));
-    let mut mask: Vec<bool> = gray.iter().map(|&g| g < threshold).collect();
-    let (components, holes, removed_components, removed_holes) = clean_mask(
-        &mut mask,
+    let threshold = config
+        .threshold
+        .map(u32::from)
+        .unwrap_or_else(|| port_a::otsu_threshold(&gray));
+    let raw_mask: Vec<bool> = gray.iter().map(|&g| (g as u32) < threshold).collect();
+    let (mask, cleanup) = port_a::clean_mask(
+        &raw_mask,
         w,
         h,
         config.min_component_area,
         config.min_hole_area,
+        config.semantic_detail_protection,
     );
     let foreground = mask.iter().filter(|&&m| m).count();
     if foreground == 0 {
         return Err(Error::EmptyForeground);
     }
-    let loops = trace_loops(&mask, w, h);
-    if loops.is_empty() {
-        return Err(Error::EmptyForeground);
-    }
-    // Bounding box over all loops, normalized into canvas with padding.
-    let (mut min_x, mut min_y, mut max_x, mut max_y) = (f32::MAX, f32::MAX, f32::MIN, f32::MIN);
-    for lp in &loops {
-        for &(x, y) in lp {
-            min_x = min_x.min(x);
-            min_y = min_y.min(y);
-            max_x = max_x.max(x);
-            max_y = max_y.max(y);
+    let (mut min_x, mut min_y, mut max_x, mut max_y) = (w, h, 0usize, 0usize);
+    for y in 0..h {
+        for x in 0..w {
+            if mask[y * w + x] {
+                min_x = min_x.min(x);
+                min_y = min_y.min(y);
+                max_x = max_x.max(x + 1);
+                max_y = max_y.max(y + 1);
+            }
         }
     }
-    let canvas = config.canvas_size as f32;
-    let inner = canvas * (1.0 - 2.0 * config.padding_ratio);
-    let scale = inner / (max_x - min_x).max(max_y - min_y).max(1.0);
-    let offset_x = (canvas - (max_x - min_x) * scale) / 2.0;
-    let offset_y = (canvas - (max_y - min_y) * scale) / 2.0;
-    let epsilon = config.simplify_epsilon / scale.max(f32::EPSILON);
+    let source_width = (max_x - min_x) as f64;
+    let source_height = (max_y - min_y) as f64;
+    let canvas = config.canvas_size as f64;
+    let padding = canvas * config.padding_ratio;
+    let available = canvas - 2.0 * padding;
+    let scale = (available / source_width).min(available / source_height);
+    let offset_x = (canvas - source_width * scale) / 2.0;
+    let offset_y = (canvas - source_height * scale) / 2.0;
 
-    let mut commands = 0usize;
-    let mut path = String::new();
-    for lp in &loops {
-        let simplified = simplify_closed(lp, epsilon);
-        let mapped: Vec<Point> = simplified
+    let loops = if config.optimal_path {
+        port_a::boundary_loops(&mask, w, h)
+    } else {
+        port_a::marching_squares(&mask, w, h)
+    };
+    let mut path_parts: Vec<String> = Vec::new();
+    let mut point_count = 0usize;
+    let mut segment_count = 0usize;
+    let mut iou_total = 0.0f64;
+    let mut continuity_accepted_loops = 0usize;
+    let mut continuity_repairs = 0usize;
+    let mut fair_accepted_loops = 0usize;
+    for loop_pts in &loops {
+        let scaled: Vec<Point> = loop_pts
             .iter()
             .map(|&(x, y)| {
                 (
-                    (x - min_x) * scale + offset_x,
-                    (y - min_y) * scale + offset_y,
+                    (x - min_x as f64) * scale + offset_x,
+                    (y - min_y as f64) * scale + offset_y,
                 )
             })
             .collect();
-        path.push_str(&loop_to_path(&mapped, config.smooth, &mut commands));
+        let (mut start, mut segments, simplified, iou) = if config.optimal_path {
+            let (start, segments, simplified, info) = port_b::optimal_loop_path(&scaled, config);
+            continuity_accepted_loops += usize::from(info.continuity_accepted);
+            continuity_repairs += info.continuity_repairs;
+            fair_accepted_loops += usize::from(info.fair_accepted);
+            let iou = if config.render_back_selection {
+                port_b::loop_iou(
+                    &scaled,
+                    &port_b::sample_segments(start, &segments),
+                    config.canvas_size,
+                )
+            } else {
+                1.0
+            };
+            (start, segments, simplified, iou)
+        } else {
+            let simplified = port_a::simplify_closed(&scaled, config.simplify_epsilon);
+            let (start, segments, _mode, iou) =
+                port_b::choose_loop_path(&scaled, &simplified, config);
+            (start, segments, simplified, iou)
+        };
+        if config.mdl_merge {
+            let (s, segs, _merges) = port_c::mdl_merge_loop(&scaled, start, segments, config);
+            start = s;
+            segments = segs;
+        }
+        point_count += simplified.len();
+        segment_count += segments.len();
+        iou_total += iou;
+        if config.compact_path {
+            let mut path_data = None;
+            for step in [
+                config.compact_precision,
+                config.compact_precision / 2.0,
+                0.01,
+            ] {
+                let (q_start, q_segments) = port_c::quantize_segments(start, &segments, step);
+                let q_iou = port_b::loop_iou(
+                    &scaled,
+                    &port_b::sample_segments(q_start, &q_segments),
+                    config.canvas_size,
+                );
+                if q_iou >= iou - 0.0005 || step == 0.01 {
+                    path_data = Some(port_c::compact_path_data(q_start, &q_segments, step));
+                    break;
+                }
+            }
+            path_parts.push(path_data.expect("compact path always produced"));
+        } else {
+            path_parts.push(port_c::segments_path_data(start, &segments));
+        }
     }
+    let path = path_parts.concat();
     let svg = format!(
-        "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 {c} {c}\">\
-         <path fill=\"currentColor\" fill-rule=\"evenodd\" d=\"{path}\"/></svg>",
+        "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 {c} {c}\" \
+         fill=\"currentColor\" fill-rule=\"evenodd\"><path d=\"{path}\"/></svg>\n",
         c = config.canvas_size
     );
+    let thickness = if config.semantic_detail_protection {
+        port_c::thickness_stats(&mask, w, h)
+    } else {
+        (0.0, 0.0)
+    };
     let report = Report {
         algorithm: ALGORITHM_NAME,
         algorithm_version: VERSION,
@@ -596,23 +481,37 @@ pub fn convert_mono(image: &Image<'_>, config: &MonoConfig) -> Result<Output, Er
         width: image.width,
         height: image.height,
         canvas_size: config.canvas_size,
-        threshold: Some(threshold),
-        foreground_ratio: foreground as f32 / (w * h) as f32,
-        components,
-        holes,
-        removed_components,
-        removed_holes,
+        threshold: u8::try_from(threshold).ok(),
+        foreground_ratio: round_to(foreground as f64 / (w * h) as f64, 6),
+        components: cleanup.component_count,
+        holes: cleanup.hole_count,
+        removed_components: cleanup.removed_component_count,
+        removed_holes: cleanup.filled_hole_count,
         loops: loops.len(),
-        commands,
+        commands: segment_count + loops.len() * 2,
         svg_bytes: svg.len(),
         colors: 1,
-        regions: components,
+        regions: cleanup.component_count,
+        segment_count,
+        point_count,
+        render_back_iou: if loops.is_empty() {
+            1.0
+        } else {
+            round_to(iou_total / loops.len() as f64, 6)
+        },
+        continuity_accepted_loops,
+        continuity_repairs,
+        fair_accepted_loops,
+        protected_components: cleanup.protected_component_count,
+        protected_holes: cleanup.protected_hole_count,
+        median_thickness_px: round_to(thickness.0, 2),
+        median_gap_px: round_to(thickness.1, 2),
     };
     Ok(Output { svg, report })
 }
 
-/// Convert a flat color graphic to SVG. Stage 1 stub: the Color engine
-/// port lands after Mono parity (see docs/roadmap.md).
+/// Convert a flat color graphic to SVG. The Color engine port lands after
+/// Mono parity (see docs/roadmap.md).
 pub fn convert_color(image: &Image<'_>, _config: &ColorConfig) -> Result<Output, Error> {
     validate(image)?;
     Err(Error::NotImplemented(
@@ -653,9 +552,9 @@ mod tests {
             .into_iter()
             .chain(vec![255u8; 50])
             .collect::<Vec<_>>();
-        let t = otsu_threshold(&gray);
-        assert!((1..=255).contains(&t));
-        assert!(gray.iter().filter(|&&g| g < t).count() == 50);
+        let t = port_a::otsu_threshold(&gray);
+        assert!((1..=256).contains(&t));
+        assert!(gray.iter().filter(|&&g| (g as u32) < t).count() == 50);
     }
 
     #[test]

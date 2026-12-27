@@ -1,0 +1,1227 @@
+{
+ "algorithm_version": "2.4.0",
+ "files": [
+  {
+   "input": "stylo-mono-sft-diverse_20261226-232209-467c_00011.png",
+   "metrics": {
+    "component_count": 7,
+    "content_bbox": [
+     79.18,
+     32.0,
+     432.82,
+     480.05
+    ],
+    "continuity_accepted_loops": 10,
+    "continuity_repairs": 0,
+    "coverage_accepted_loops": 0,
+    "coverage_mean_shift_px": 0.0,
+    "fair_accepted_loops": 3,
+    "filled_hole_count": 0,
+    "foreground_ratio": 0.485672,
+    "grammar_applied": false,
+    "grammar_scale": 1.0,
+    "hole_count": 3,
+    "intent_accepted_loops": 0,
+    "mdl_merges": 0,
+    "median_gap_px": 15.0,
+    "median_thickness_px": 48.0,
+    "path_count": 10,
+    "point_count": 154,
+    "polish_accepted_loops": 0,
+    "protected_component_count": 0,
+    "protected_hole_count": 0,
+    "removed_component_count": 0,
+    "render_back_iou": 0.976038,
+    "segment_count": 154,
+    "selected_path_modes": {
+     "optimal+continuity": 10
+    },
+    "source_bbox": [
+     71,
+     24,
+     442,
+     494
+    ],
+    "source_size": [
+     512,
+     512
+    ],
+    "svg_bytes": 2727
+   },
+   "sha256": "8f5839e811d1739d6043c7ee91f2463b75a63840e5326cf3084f31a86c949a52",
+   "svg": "stylo-mono-sft-diverse_20261226-232209-467c_00011.svg"
+  },
+  {
+   "input": "stylo-mono-sft-diverse_20261226-231640-24bd_00009.png",
+   "metrics": {
+    "component_count": 7,
+    "content_bbox": [
+     32.0,
+     66.03,
+     480.0,
+     445.97
+    ],
+    "continuity_accepted_loops": 3,
+    "continuity_repairs": 0,
+    "coverage_accepted_loops": 0,
+    "coverage_mean_shift_px": 0.0,
+    "fair_accepted_loops": 1,
+    "filled_hole_count": 0,
+    "foreground_ratio": 0.325588,
+    "grammar_applied": false,
+    "grammar_scale": 1.0,
+    "hole_count": 2,
+    "intent_accepted_loops": 0,
+    "mdl_merges": 0,
+    "median_gap_px": 40.0,
+    "median_thickness_px": 49.0,
+    "path_count": 9,
+    "point_count": 182,
+    "polish_accepted_loops": 0,
+    "protected_component_count": 0,
+    "protected_hole_count": 0,
+    "removed_component_count": 0,
+    "render_back_iou": 0.963759,
+    "segment_count": 182,
+    "selected_path_modes": {
+     "optimal": 6,
+     "optimal+continuity": 3
+    },
+    "source_bbox": [
+     24,
+     60,
+     498,
+     462
+    ],
+    "source_size": [
+     512,
+     512
+    ],
+    "svg_bytes": 3403
+   },
+   "sha256": "f1ac1db9a3d97b67b578e4654bc74b74b22b6da40eea289255ecd395b1724892",
+   "svg": "stylo-mono-sft-diverse_20261226-231640-24bd_00009.svg"
+  },
+  {
+   "input": "stylo-mono-sft-diverse_20261226-230759-33b9_00004.png",
+   "metrics": {
+    "component_count": 19,
+    "content_bbox": [
+     32.0,
+     34.82,
+     480.0,
+     477.18
+    ],
+    "continuity_accepted_loops": 9,
+    "continuity_repairs": 48,
+    "coverage_accepted_loops": 0,
+    "coverage_mean_shift_px": 0.0,
+    "fair_accepted_loops": 1,
+    "filled_hole_count": 0,
+    "foreground_ratio": 0.38707,
+    "grammar_applied": false,
+    "grammar_scale": 1.0,
+    "hole_count": 49,
+    "intent_accepted_loops": 0,
+    "mdl_merges": 0,
+    "median_gap_px": 20.0,
+    "median_thickness_px": 18.0,
+    "path_count": 68,
+    "point_count": 490,
+    "polish_accepted_loops": 0,
+    "protected_component_count": 0,
+    "protected_hole_count": 0,
+    "removed_component_count": 0,
+    "render_back_iou": 0.990767,
+    "segment_count": 490,
+    "selected_path_modes": {
+     "optimal": 59,
+     "optimal+continuity": 9
+    },
+    "source_bbox": [
+     19,
+     25,
+     496,
+     496
+    ],
+    "source_size": [
+     512,
+     512
+    ],
+    "svg_bytes": 5565
+   },
+   "sha256": "493d9087cada1434007cffdb8a53c8e3745e646c36e0e27d0a20e7b2c335251c",
+   "svg": "stylo-mono-sft-diverse_20261226-230759-33b9_00004.svg"
+  },
+  {
+   "input": "stylo-mono-sft-diverse_20261226-230500-f26e_00004.png",
+   "metrics": {
+    "component_count": 17,
+    "content_bbox": [
+     32.0,
+     41.64,
+     480.0,
+     470.36
+    ],
+    "continuity_accepted_loops": 8,
+    "continuity_repairs": 24,
+    "coverage_accepted_loops": 0,
+    "coverage_mean_shift_px": 0.0,
+    "fair_accepted_loops": 3,
+    "filled_hole_count": 1,
+    "foreground_ratio": 0.397114,
+    "grammar_applied": false,
+    "grammar_scale": 1.0,
+    "hole_count": 0,
+    "intent_accepted_loops": 0,
+    "mdl_merges": 0,
+    "median_gap_px": 14.0,
+    "median_thickness_px": 36.0,
+    "path_count": 17,
+    "point_count": 209,
+    "polish_accepted_loops": 0,
+    "protected_component_count": 0,
+    "protected_hole_count": 0,
+    "removed_component_count": 0,
+    "render_back_iou": 0.973326,
+    "segment_count": 209,
+    "selected_path_modes": {
+     "optimal": 9,
+     "optimal+continuity": 8
+    },
+    "source_bbox": [
+     12,
+     12,
+     500,
+     479
+    ],
+    "source_size": [
+     512,
+     512
+    ],
+    "svg_bytes": 2572
+   },
+   "sha256": "0abb5a225334397983d5d7c0ae1b12991e40f933c1bc6571ec705385068f6723",
+   "svg": "stylo-mono-sft-diverse_20261226-230500-f26e_00004.svg"
+  },
+  {
+   "input": "stylo-mono-sft-diverse_20261226-230227-e429_00004.png",
+   "metrics": {
+    "component_count": 5,
+    "content_bbox": [
+     35.22,
+     32.0,
+     476.43,
+     480.0
+    ],
+    "continuity_accepted_loops": 4,
+    "continuity_repairs": 0,
+    "coverage_accepted_loops": 0,
+    "coverage_mean_shift_px": 0.0,
+    "fair_accepted_loops": 1,
+    "filled_hole_count": 0,
+    "foreground_ratio": 0.400692,
+    "grammar_applied": false,
+    "grammar_scale": 1.0,
+    "hole_count": 1,
+    "intent_accepted_loops": 0,
+    "mdl_merges": 0,
+    "median_gap_px": 45.0,
+    "median_thickness_px": 49.0,
+    "path_count": 6,
+    "point_count": 248,
+    "polish_accepted_loops": 0,
+    "protected_component_count": 0,
+    "protected_hole_count": 0,
+    "removed_component_count": 0,
+    "render_back_iou": 0.973558,
+    "segment_count": 248,
+    "selected_path_modes": {
+     "optimal": 2,
+     "optimal+continuity": 4
+    },
+    "source_bbox": [
+     16,
+     9,
+     496,
+     496
+    ],
+    "source_size": [
+     512,
+     512
+    ],
+    "svg_bytes": 4546
+   },
+   "sha256": "27ff6d9ade298458b37b3c57fbd72e2ac55804f63de3aff375aa2979c9fcba18",
+   "svg": "stylo-mono-sft-diverse_20261226-230227-e429_00004.svg"
+  },
+  {
+   "input": "stylo-mono-sft-diverse_20261226-230043-1dba_00005.png",
+   "metrics": {
+    "component_count": 7,
+    "content_bbox": [
+     32.0,
+     32.46,
+     480.0,
+     479.54
+    ],
+    "continuity_accepted_loops": 7,
+    "continuity_repairs": 25,
+    "coverage_accepted_loops": 0,
+    "coverage_mean_shift_px": 0.0,
+    "fair_accepted_loops": 2,
+    "filled_hole_count": 0,
+    "foreground_ratio": 0.510666,
+    "grammar_applied": false,
+    "grammar_scale": 1.0,
+    "hole_count": 1,
+    "intent_accepted_loops": 0,
+    "mdl_merges": 0,
+    "median_gap_px": 43.0,
+    "median_thickness_px": 46.0,
+    "path_count": 8,
+    "point_count": 174,
+    "polish_accepted_loops": 0,
+    "protected_component_count": 0,
+    "protected_hole_count": 0,
+    "removed_component_count": 0,
+    "render_back_iou": 0.980076,
+    "segment_count": 174,
+    "selected_path_modes": {
+     "optimal": 1,
+     "optimal+continuity": 7
+    },
+    "source_bbox": [
+     12,
+     11,
+     500,
+     498
+    ],
+    "source_size": [
+     512,
+     512
+    ],
+    "svg_bytes": 2515
+   },
+   "sha256": "979c93db8131a1df00fbf7670305b58d8f47a543bd6188bb6114d7b0327a14dd",
+   "svg": "stylo-mono-sft-diverse_20261226-230043-1dba_00005.svg"
+  },
+  {
+   "input": "stylo-mono-sft-diverse_20261226-225302-183d_00001.png",
+   "metrics": {
+    "component_count": 24,
+    "content_bbox": [
+     32.0,
+     32.94,
+     480.0,
+     479.06
+    ],
+    "continuity_accepted_loops": 9,
+    "continuity_repairs": 0,
+    "coverage_accepted_loops": 0,
+    "coverage_mean_shift_px": 0.0,
+    "fair_accepted_loops": 2,
+    "filled_hole_count": 0,
+    "foreground_ratio": 0.424667,
+    "grammar_applied": false,
+    "grammar_scale": 1.0,
+    "hole_count": 2,
+    "intent_accepted_loops": 0,
+    "mdl_merges": 0,
+    "median_gap_px": 23.0,
+    "median_thickness_px": 42.0,
+    "path_count": 26,
+    "point_count": 271,
+    "polish_accepted_loops": 0,
+    "protected_component_count": 0,
+    "protected_hole_count": 0,
+    "removed_component_count": 0,
+    "render_back_iou": 0.983331,
+    "segment_count": 271,
+    "selected_path_modes": {
+     "optimal": 17,
+     "optimal+continuity": 9
+    },
+    "source_bbox": [
+     17,
+     18,
+     495,
+     494
+    ],
+    "source_size": [
+     512,
+     512
+    ],
+    "svg_bytes": 3857
+   },
+   "sha256": "32fefae3c10754a140df81bf5123ad7a360190167f0e809b9017a57edcfa0405",
+   "svg": "stylo-mono-sft-diverse_20261226-225302-183d_00001.svg"
+  },
+  {
+   "input": "stylo-mono-sft-diverse_20261226-222259-574b_00016.png",
+   "metrics": {
+    "component_count": 7,
+    "content_bbox": [
+     119.45,
+     32.0,
+     393.49,
+     480.0
+    ],
+    "continuity_accepted_loops": 2,
+    "continuity_repairs": 0,
+    "coverage_accepted_loops": 0,
+    "coverage_mean_shift_px": 0.0,
+    "fair_accepted_loops": 0,
+    "filled_hole_count": 0,
+    "foreground_ratio": 0.295734,
+    "grammar_applied": false,
+    "grammar_scale": 1.0,
+    "hole_count": 0,
+    "intent_accepted_loops": 0,
+    "mdl_merges": 0,
+    "median_gap_px": 22.0,
+    "median_thickness_px": 56.0,
+    "path_count": 7,
+    "point_count": 116,
+    "polish_accepted_loops": 0,
+    "protected_component_count": 0,
+    "protected_hole_count": 0,
+    "removed_component_count": 0,
+    "render_back_iou": 0.979557,
+    "segment_count": 116,
+    "selected_path_modes": {
+     "optimal": 5,
+     "optimal+continuity": 2
+    },
+    "source_bbox": [
+     106,
+     16,
+     406,
+     495
+    ],
+    "source_size": [
+     512,
+     512
+    ],
+    "svg_bytes": 1850
+   },
+   "sha256": "40413332f7c11d8dff78a142d4a1cc4762a14ad410b48b0224f274358fb08f71",
+   "svg": "stylo-mono-sft-diverse_20261226-222259-574b_00016.svg"
+  },
+  {
+   "input": "stylo-mono-sft-diverse_20261226-221443-763f_00009.png",
+   "metrics": {
+    "component_count": 4,
+    "content_bbox": [
+     92.68,
+     32.0,
+     419.77,
+     478.65
+    ],
+    "continuity_accepted_loops": 3,
+    "continuity_repairs": 0,
+    "coverage_accepted_loops": 0,
+    "coverage_mean_shift_px": 0.0,
+    "fair_accepted_loops": 3,
+    "filled_hole_count": 0,
+    "foreground_ratio": 0.48856,
+    "grammar_applied": false,
+    "grammar_scale": 1.0,
+    "hole_count": 0,
+    "intent_accepted_loops": 0,
+    "mdl_merges": 0,
+    "median_gap_px": 14.0,
+    "median_thickness_px": 75.0,
+    "path_count": 4,
+    "point_count": 94,
+    "polish_accepted_loops": 0,
+    "protected_component_count": 0,
+    "protected_hole_count": 0,
+    "removed_component_count": 0,
+    "render_back_iou": 0.987875,
+    "segment_count": 94,
+    "selected_path_modes": {
+     "optimal": 1,
+     "optimal+continuity": 3
+    },
+    "source_bbox": [
+     79,
+     11,
+     434,
+     496
+    ],
+    "source_size": [
+     512,
+     512
+    ],
+    "svg_bytes": 1763
+   },
+   "sha256": "555f74eac550e42544bb6621813aa1f26115344ae86c0b451fa8efa36ab9e037",
+   "svg": "stylo-mono-sft-diverse_20261226-221443-763f_00009.svg"
+  },
+  {
+   "input": "stylo-mono-sft-diverse_20261226-221443-763f_00003.png",
+   "metrics": {
+    "component_count": 1,
+    "content_bbox": [
+     79.67,
+     38.48,
+     432.33,
+     479.07
+    ],
+    "continuity_accepted_loops": 1,
+    "continuity_repairs": 0,
+    "coverage_accepted_loops": 0,
+    "coverage_mean_shift_px": 0.0,
+    "fair_accepted_loops": 0,
+    "filled_hole_count": 0,
+    "foreground_ratio": 0.487259,
+    "grammar_applied": false,
+    "grammar_scale": 1.0,
+    "hole_count": 0,
+    "intent_accepted_loops": 0,
+    "mdl_merges": 0,
+    "median_gap_px": 21.0,
+    "median_thickness_px": 75.0,
+    "path_count": 1,
+    "point_count": 95,
+    "polish_accepted_loops": 0,
+    "protected_component_count": 0,
+    "protected_hole_count": 0,
+    "removed_component_count": 0,
+    "render_back_iou": 0.987253,
+    "segment_count": 95,
+    "selected_path_modes": {
+     "optimal+continuity": 1
+    },
+    "source_bbox": [
+     65,
+     12,
+     448,
+     496
+    ],
+    "source_size": [
+     512,
+     512
+    ],
+    "svg_bytes": 2113
+   },
+   "sha256": "7b90bd7f3e5fd13928f8c9effa1090f0eb81f78aa2b021e6799db128802423c5",
+   "svg": "stylo-mono-sft-diverse_20261226-221443-763f_00003.svg"
+  },
+  {
+   "input": "stylo-mono-sft-diverse_20261226-220233-0d03_00020.png",
+   "metrics": {
+    "component_count": 4,
+    "content_bbox": [
+     113.87,
+     32.36,
+     398.13,
+     480.0
+    ],
+    "continuity_accepted_loops": 3,
+    "continuity_repairs": 0,
+    "coverage_accepted_loops": 0,
+    "coverage_mean_shift_px": 0.0,
+    "fair_accepted_loops": 1,
+    "filled_hole_count": 0,
+    "foreground_ratio": 0.26635,
+    "grammar_applied": false,
+    "grammar_scale": 1.0,
+    "hole_count": 0,
+    "intent_accepted_loops": 0,
+    "mdl_merges": 0,
+    "median_gap_px": 39.0,
+    "median_thickness_px": 58.0,
+    "path_count": 4,
+    "point_count": 124,
+    "polish_accepted_loops": 0,
+    "protected_component_count": 0,
+    "protected_hole_count": 0,
+    "removed_component_count": 0,
+    "render_back_iou": 0.98196,
+    "segment_count": 124,
+    "selected_path_modes": {
+     "optimal": 1,
+     "optimal+continuity": 3
+    },
+    "source_bbox": [
+     102,
+     9,
+     411,
+     496
+    ],
+    "source_size": [
+     512,
+     512
+    ],
+    "svg_bytes": 2183
+   },
+   "sha256": "9690f047bf161572773871bb7cd606429abf3049a6f670652867723e952ec361",
+   "svg": "stylo-mono-sft-diverse_20261226-220233-0d03_00020.svg"
+  },
+  {
+   "input": "stylo-mono-sft-diverse_20261226-213626-b4f4_00015.png",
+   "metrics": {
+    "component_count": 7,
+    "content_bbox": [
+     34.31,
+     32.0,
+     477.69,
+     480.0
+    ],
+    "continuity_accepted_loops": 11,
+    "continuity_repairs": 5,
+    "coverage_accepted_loops": 0,
+    "coverage_mean_shift_px": 0.0,
+    "fair_accepted_loops": 4,
+    "filled_hole_count": 3,
+    "foreground_ratio": 0.497772,
+    "grammar_applied": false,
+    "grammar_scale": 1.0,
+    "hole_count": 4,
+    "intent_accepted_loops": 0,
+    "mdl_merges": 0,
+    "median_gap_px": 39.0,
+    "median_thickness_px": 58.0,
+    "path_count": 11,
+    "point_count": 215,
+    "polish_accepted_loops": 0,
+    "protected_component_count": 0,
+    "protected_hole_count": 0,
+    "removed_component_count": 0,
+    "render_back_iou": 0.959409,
+    "segment_count": 215,
+    "selected_path_modes": {
+     "optimal+continuity": 11
+    },
+    "source_bbox": [
+     16,
+     11,
+     496,
+     496
+    ],
+    "source_size": [
+     512,
+     512
+    ],
+    "svg_bytes": 3836
+   },
+   "sha256": "3cbd48d305478f08a0a3a489a7c16cf79082546a955f2e482f9e3e06064be728",
+   "svg": "stylo-mono-sft-diverse_20261226-213626-b4f4_00015.svg"
+  },
+  {
+   "input": "stylo-mono-sft-diverse_20261226-213626-b4f4_00009.png",
+   "metrics": {
+    "component_count": 8,
+    "content_bbox": [
+     33.42,
+     32.0,
+     479.53,
+     480.0
+    ],
+    "continuity_accepted_loops": 2,
+    "continuity_repairs": 0,
+    "coverage_accepted_loops": 0,
+    "coverage_mean_shift_px": 0.0,
+    "fair_accepted_loops": 0,
+    "filled_hole_count": 0,
+    "foreground_ratio": 0.254635,
+    "grammar_applied": false,
+    "grammar_scale": 1.0,
+    "hole_count": 0,
+    "intent_accepted_loops": 0,
+    "mdl_merges": 0,
+    "median_gap_px": 77.0,
+    "median_thickness_px": 51.0,
+    "path_count": 8,
+    "point_count": 103,
+    "polish_accepted_loops": 0,
+    "protected_component_count": 0,
+    "protected_hole_count": 0,
+    "removed_component_count": 0,
+    "render_back_iou": 0.951008,
+    "segment_count": 103,
+    "selected_path_modes": {
+     "optimal": 6,
+     "optimal+continuity": 2
+    },
+    "source_bbox": [
+     19,
+     21,
+     492,
+     495
+    ],
+    "source_size": [
+     512,
+     512
+    ],
+    "svg_bytes": 1745
+   },
+   "sha256": "a2a1e330e7615cc9e65b293e9021f425515d23b32b5d459995983ec0e0d91de9",
+   "svg": "stylo-mono-sft-diverse_20261226-213626-b4f4_00009.svg"
+  },
+  {
+   "input": "stylo-mono-sft-diverse_20261226-213626-b4f4_00007.png",
+   "metrics": {
+    "component_count": 13,
+    "content_bbox": [
+     32.0,
+     32.0,
+     480.0,
+     480.0
+    ],
+    "continuity_accepted_loops": 7,
+    "continuity_repairs": 0,
+    "coverage_accepted_loops": 0,
+    "coverage_mean_shift_px": 0.0,
+    "fair_accepted_loops": 1,
+    "filled_hole_count": 0,
+    "foreground_ratio": 0.318474,
+    "grammar_applied": false,
+    "grammar_scale": 1.0,
+    "hole_count": 2,
+    "intent_accepted_loops": 0,
+    "mdl_merges": 0,
+    "median_gap_px": 33.0,
+    "median_thickness_px": 44.0,
+    "path_count": 15,
+    "point_count": 195,
+    "polish_accepted_loops": 0,
+    "protected_component_count": 0,
+    "protected_hole_count": 0,
+    "removed_component_count": 0,
+    "render_back_iou": 0.973577,
+    "segment_count": 195,
+    "selected_path_modes": {
+     "optimal": 8,
+     "optimal+continuity": 7
+    },
+    "source_bbox": [
+     11,
+     6,
+     500,
+     495
+    ],
+    "source_size": [
+     512,
+     512
+    ],
+    "svg_bytes": 3142
+   },
+   "sha256": "7867ae76772e3958dbad227a396e45e097851dfb463d0a49d2ab520cb34e27b2",
+   "svg": "stylo-mono-sft-diverse_20261226-213626-b4f4_00007.svg"
+  },
+  {
+   "input": "stylo-mono-sft-diverse_20261226-213348-0bd8_00019.png",
+   "metrics": {
+    "component_count": 6,
+    "content_bbox": [
+     32.0,
+     76.31,
+     480.0,
+     433.74
+    ],
+    "continuity_accepted_loops": 5,
+    "continuity_repairs": 0,
+    "coverage_accepted_loops": 0,
+    "coverage_mean_shift_px": 0.0,
+    "fair_accepted_loops": 1,
+    "filled_hole_count": 0,
+    "foreground_ratio": 0.283199,
+    "grammar_applied": false,
+    "grammar_scale": 1.0,
+    "hole_count": 10,
+    "intent_accepted_loops": 0,
+    "mdl_merges": 0,
+    "median_gap_px": 44.0,
+    "median_thickness_px": 43.0,
+    "path_count": 16,
+    "point_count": 183,
+    "polish_accepted_loops": 0,
+    "protected_component_count": 0,
+    "protected_hole_count": 0,
+    "removed_component_count": 0,
+    "render_back_iou": 0.913473,
+    "segment_count": 183,
+    "selected_path_modes": {
+     "optimal": 11,
+     "optimal+continuity": 5
+    },
+    "source_bbox": [
+     30,
+     58,
+     490,
+     427
+    ],
+    "source_size": [
+     512,
+     512
+    ],
+    "svg_bytes": 3384
+   },
+   "sha256": "b7229fcb09f8db2715a6d6837130dc0604884773d5a1c38bce2a6322df2e0e78",
+   "svg": "stylo-mono-sft-diverse_20261226-213348-0bd8_00019.svg"
+  },
+  {
+   "input": "stylo-mono-sft-diverse_20261226-213348-0bd8_00015.png",
+   "metrics": {
+    "component_count": 1,
+    "content_bbox": [
+     44.34,
+     32.31,
+     463.92,
+     480.0
+    ],
+    "continuity_accepted_loops": 4,
+    "continuity_repairs": 0,
+    "coverage_accepted_loops": 0,
+    "coverage_mean_shift_px": 0.0,
+    "fair_accepted_loops": 1,
+    "filled_hole_count": 0,
+    "foreground_ratio": 0.367302,
+    "grammar_applied": false,
+    "grammar_scale": 1.0,
+    "hole_count": 6,
+    "intent_accepted_loops": 0,
+    "mdl_merges": 0,
+    "median_gap_px": 77.0,
+    "median_thickness_px": 68.0,
+    "path_count": 7,
+    "point_count": 123,
+    "polish_accepted_loops": 0,
+    "protected_component_count": 0,
+    "protected_hole_count": 0,
+    "removed_component_count": 0,
+    "render_back_iou": 0.971679,
+    "segment_count": 123,
+    "selected_path_modes": {
+     "optimal": 3,
+     "optimal+continuity": 4
+    },
+    "source_bbox": [
+     25,
+     11,
+     492,
+     496
+    ],
+    "source_size": [
+     512,
+     512
+    ],
+    "svg_bytes": 1971
+   },
+   "sha256": "ff1fe8fcabd3b560275f8f6831d027977259709008f21b0d19c1e6a2d5ca3c6f",
+   "svg": "stylo-mono-sft-diverse_20261226-213348-0bd8_00015.svg"
+  },
+  {
+   "input": "stylo-mono-sft-diverse_20261226-213348-0bd8_00003.png",
+   "metrics": {
+    "component_count": 11,
+    "content_bbox": [
+     86.15,
+     32.93,
+     425.85,
+     480.0
+    ],
+    "continuity_accepted_loops": 6,
+    "continuity_repairs": 1,
+    "coverage_accepted_loops": 0,
+    "coverage_mean_shift_px": 0.0,
+    "fair_accepted_loops": 5,
+    "filled_hole_count": 0,
+    "foreground_ratio": 0.466259,
+    "grammar_applied": false,
+    "grammar_scale": 1.0,
+    "hole_count": 9,
+    "intent_accepted_loops": 0,
+    "mdl_merges": 0,
+    "median_gap_px": 13.0,
+    "median_thickness_px": 33.0,
+    "path_count": 20,
+    "point_count": 174,
+    "polish_accepted_loops": 0,
+    "protected_component_count": 0,
+    "protected_hole_count": 0,
+    "removed_component_count": 0,
+    "render_back_iou": 0.968644,
+    "segment_count": 174,
+    "selected_path_modes": {
+     "optimal": 14,
+     "optimal+continuity": 6
+    },
+    "source_bbox": [
+     73,
+     11,
+     440,
+     495
+    ],
+    "source_size": [
+     512,
+     512
+    ],
+    "svg_bytes": 2103
+   },
+   "sha256": "fd32d55328997df6fd52f97eb1d1774745c87384a30b37f2b9c2001327b7b166",
+   "svg": "stylo-mono-sft-diverse_20261226-213348-0bd8_00003.svg"
+  },
+  {
+   "input": "stylo-mono-sft-diverse_20261226-212743-6272_00016.png",
+   "metrics": {
+    "component_count": 15,
+    "content_bbox": [
+     32.48,
+     34.33,
+     480.0,
+     477.67
+    ],
+    "continuity_accepted_loops": 8,
+    "continuity_repairs": 0,
+    "coverage_accepted_loops": 0,
+    "coverage_mean_shift_px": 0.0,
+    "fair_accepted_loops": 2,
+    "filled_hole_count": 0,
+    "foreground_ratio": 0.314236,
+    "grammar_applied": false,
+    "grammar_scale": 1.0,
+    "hole_count": 0,
+    "intent_accepted_loops": 0,
+    "mdl_merges": 0,
+    "median_gap_px": 49.0,
+    "median_thickness_px": 27.0,
+    "path_count": 15,
+    "point_count": 298,
+    "polish_accepted_loops": 0,
+    "protected_component_count": 0,
+    "protected_hole_count": 0,
+    "removed_component_count": 6,
+    "render_back_iou": 0.93259,
+    "segment_count": 298,
+    "selected_path_modes": {
+     "optimal": 7,
+     "optimal+continuity": 8
+    },
+    "source_bbox": [
+     18,
+     19,
+     498,
+     494
+    ],
+    "source_size": [
+     512,
+     512
+    ],
+    "svg_bytes": 4113
+   },
+   "sha256": "0064fdcfa4dc6d2dbe341e091f8974b591e2accb64adbc516a2f3106db1d178e",
+   "svg": "stylo-mono-sft-diverse_20261226-212743-6272_00016.svg"
+  },
+  {
+   "input": "stylo-mono-sft-diverse_20261226-211518-c018_00018.png",
+   "metrics": {
+    "component_count": 10,
+    "content_bbox": [
+     32.93,
+     32.0,
+     479.07,
+     480.0
+    ],
+    "continuity_accepted_loops": 7,
+    "continuity_repairs": 24,
+    "coverage_accepted_loops": 0,
+    "coverage_mean_shift_px": 0.0,
+    "fair_accepted_loops": 2,
+    "filled_hole_count": 1,
+    "foreground_ratio": 0.394566,
+    "grammar_applied": false,
+    "grammar_scale": 1.0,
+    "hole_count": 0,
+    "intent_accepted_loops": 0,
+    "mdl_merges": 0,
+    "median_gap_px": 52.0,
+    "median_thickness_px": 50.0,
+    "path_count": 10,
+    "point_count": 191,
+    "polish_accepted_loops": 0,
+    "protected_component_count": 0,
+    "protected_hole_count": 0,
+    "removed_component_count": 0,
+    "render_back_iou": 0.97753,
+    "segment_count": 191,
+    "selected_path_modes": {
+     "optimal": 3,
+     "optimal+continuity": 7
+    },
+    "source_bbox": [
+     17,
+     15,
+     496,
+     496
+    ],
+    "source_size": [
+     512,
+     512
+    ],
+    "svg_bytes": 3164
+   },
+   "sha256": "f2fb7da9758a358492698ef87bc38969ca4b28729488ffae5bc0a6119a4148fb",
+   "svg": "stylo-mono-sft-diverse_20261226-211518-c018_00018.svg"
+  },
+  {
+   "input": "stylo-mono-sft-diverse_20261226-211518-c018_00017.png",
+   "metrics": {
+    "component_count": 11,
+    "content_bbox": [
+     69.87,
+     32.0,
+     442.13,
+     480.0
+    ],
+    "continuity_accepted_loops": 7,
+    "continuity_repairs": 1,
+    "coverage_accepted_loops": 0,
+    "coverage_mean_shift_px": 0.0,
+    "fair_accepted_loops": 0,
+    "filled_hole_count": 0,
+    "foreground_ratio": 0.290657,
+    "grammar_applied": false,
+    "grammar_scale": 1.0,
+    "hole_count": 3,
+    "intent_accepted_loops": 0,
+    "mdl_merges": 0,
+    "median_gap_px": 36.0,
+    "median_thickness_px": 31.0,
+    "path_count": 14,
+    "point_count": 228,
+    "polish_accepted_loops": 0,
+    "protected_component_count": 0,
+    "protected_hole_count": 0,
+    "removed_component_count": 0,
+    "render_back_iou": 0.972192,
+    "segment_count": 228,
+    "selected_path_modes": {
+     "optimal": 7,
+     "optimal+continuity": 7
+    },
+    "source_bbox": [
+     55,
+     11,
+     458,
+     496
+    ],
+    "source_size": [
+     512,
+     512
+    ],
+    "svg_bytes": 3726
+   },
+   "sha256": "306ca1d79d800a231a028b13056a4d170ceab441a011182f32bb56ff5060c075",
+   "svg": "stylo-mono-sft-diverse_20261226-211518-c018_00017.svg"
+  },
+  {
+   "input": "stylo-mono-sft-diverse_20261226-211518-c018_00013.png",
+   "metrics": {
+    "component_count": 18,
+    "content_bbox": [
+     32.0,
+     34.77,
+     480.0,
+     477.23
+    ],
+    "continuity_accepted_loops": 13,
+    "continuity_repairs": 0,
+    "coverage_accepted_loops": 0,
+    "coverage_mean_shift_px": 0.0,
+    "fair_accepted_loops": 3,
+    "filled_hole_count": 0,
+    "foreground_ratio": 0.312645,
+    "grammar_applied": false,
+    "grammar_scale": 1.0,
+    "hole_count": 3,
+    "intent_accepted_loops": 0,
+    "mdl_merges": 0,
+    "median_gap_px": 24.0,
+    "median_thickness_px": 25.0,
+    "path_count": 21,
+    "point_count": 252,
+    "polish_accepted_loops": 0,
+    "protected_component_count": 0,
+    "protected_hole_count": 0,
+    "removed_component_count": 1,
+    "render_back_iou": 0.938882,
+    "segment_count": 252,
+    "selected_path_modes": {
+     "optimal": 8,
+     "optimal+continuity": 13
+    },
+    "source_bbox": [
+     14,
+     19,
+     499,
+     498
+    ],
+    "source_size": [
+     512,
+     512
+    ],
+    "svg_bytes": 3717
+   },
+   "sha256": "71d3efd736b998cf73ad0bc0d978b131c3524025d038ffcfb6d314096d4daae5",
+   "svg": "stylo-mono-sft-diverse_20261226-211518-c018_00013.svg"
+  },
+  {
+   "input": "stylo-mono-sft-diverse_20261226-205958-17c4_00021.png",
+   "metrics": {
+    "component_count": 10,
+    "content_bbox": [
+     67.78,
+     32.0,
+     442.36,
+     480.0
+    ],
+    "continuity_accepted_loops": 7,
+    "continuity_repairs": 0,
+    "coverage_accepted_loops": 0,
+    "coverage_mean_shift_px": 0.0,
+    "fair_accepted_loops": 1,
+    "filled_hole_count": 0,
+    "foreground_ratio": 0.308994,
+    "grammar_applied": false,
+    "grammar_scale": 1.0,
+    "hole_count": 0,
+    "intent_accepted_loops": 0,
+    "mdl_merges": 0,
+    "median_gap_px": 31.0,
+    "median_thickness_px": 65.0,
+    "path_count": 10,
+    "point_count": 148,
+    "polish_accepted_loops": 0,
+    "protected_component_count": 0,
+    "protected_hole_count": 0,
+    "removed_component_count": 0,
+    "render_back_iou": 0.976993,
+    "segment_count": 148,
+    "selected_path_modes": {
+     "optimal": 3,
+     "optimal+continuity": 7
+    },
+    "source_bbox": [
+     53,
+     13,
+     458,
+     495
+    ],
+    "source_size": [
+     512,
+     512
+    ],
+    "svg_bytes": 2339
+   },
+   "sha256": "cd69f7b89426c1dd72b12e115373d8d1b21efa4b567c81a81bbdd130417f2548",
+   "svg": "stylo-mono-sft-diverse_20261226-205958-17c4_00021.svg"
+  },
+  {
+   "input": "batch6_20261226-205430-8861_00004.png",
+   "metrics": {
+    "component_count": 11,
+    "content_bbox": [
+     35.8,
+     32.0,
+     476.2,
+     480.0
+    ],
+    "continuity_accepted_loops": 10,
+    "continuity_repairs": 0,
+    "coverage_accepted_loops": 0,
+    "coverage_mean_shift_px": 0.0,
+    "fair_accepted_loops": 3,
+    "filled_hole_count": 0,
+    "foreground_ratio": 0.483982,
+    "grammar_applied": false,
+    "grammar_scale": 1.0,
+    "hole_count": 2,
+    "intent_accepted_loops": 0,
+    "mdl_merges": 0,
+    "median_gap_px": 27.0,
+    "median_thickness_px": 50.0,
+    "path_count": 13,
+    "point_count": 178,
+    "polish_accepted_loops": 0,
+    "protected_component_count": 0,
+    "protected_hole_count": 0,
+    "removed_component_count": 0,
+    "render_back_iou": 0.98061,
+    "segment_count": 178,
+    "selected_path_modes": {
+     "optimal": 3,
+     "optimal+continuity": 10
+    },
+    "source_bbox": [
+     24,
+     23,
+     487,
+     494
+    ],
+    "source_size": [
+     512,
+     512
+    ],
+    "svg_bytes": 3001
+   },
+   "sha256": "cc3a959f2257e667f3ae5d24ba7b5d4ff57c67fc2283ba6e8fa8d6efd52afcc3",
+   "svg": "batch6_20261226-205430-8861_00004.svg"
+  },
+  {
+   "input": "stylo-mono-pictogram_00059.png",
+   "metrics": {
+    "component_count": 27,
+    "content_bbox": [
+     34.56,
+     32.0,
+     477.44,
+     480.0
+    ],
+    "continuity_accepted_loops": 2,
+    "continuity_repairs": 0,
+    "coverage_accepted_loops": 0,
+    "coverage_mean_shift_px": 0.0,
+    "fair_accepted_loops": 1,
+    "filled_hole_count": 87,
+    "foreground_ratio": 0.343548,
+    "grammar_applied": false,
+    "grammar_scale": 1.0,
+    "hole_count": 8,
+    "intent_accepted_loops": 0,
+    "mdl_merges": 0,
+    "median_gap_px": 49.0,
+    "median_thickness_px": 47.0,
+    "path_count": 35,
+    "point_count": 319,
+    "polish_accepted_loops": 0,
+    "protected_component_count": 9,
+    "protected_hole_count": 4,
+    "removed_component_count": 0,
+    "render_back_iou": 0.892065,
+    "segment_count": 319,
+    "selected_path_modes": {
+     "optimal": 33,
+     "optimal+continuity": 2
+    },
+    "source_bbox": [
+     39,
+     41,
+     471,
+     478
+    ],
+    "source_size": [
+     512,
+     512
+    ],
+    "svg_bytes": 3968
+   },
+   "sha256": "9640807070c770684d7628a1b995dbc4ae01b3a4135f6fdb682e545929338ab4",
+   "svg": "stylo-mono-pictogram_00059.svg"
+  }
+ ],
+ "python_total_seconds": 17.476566711000032
+}

@@ -58,9 +58,9 @@ fn convert_mono_py<'py>(
     width: u32,
     height: u32,
     cleanup: u32,
-    epsilon: f32,
+    epsilon: f64,
     canvas: u32,
-    padding: f32,
+    padding: f64,
     threshold: Option<u8>,
     smooth: bool,
 ) -> PyResult<Bound<'py, PyDict>> {
@@ -93,7 +93,7 @@ fn convert_color_py<'py>(
     height: u32,
     max_colors: u32,
     canvas: u32,
-    padding: f32,
+    padding: f64,
 ) -> PyResult<Bound<'py, PyDict>> {
     let config = ColorConfig {
         canvas_size: canvas,

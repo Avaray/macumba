@@ -43,10 +43,11 @@ JavaScript / WebAssembly:
 
 ## Status
 
-Stage 1 scaffold (0.1.0, unreleased): monorepo, Rust core with the Mono
-pipeline basics, CLI skeleton, Python and WASM bindings. The optimal-path,
-continuity and fair-curve stages are being ported from the Python
-reference behind a byte-parity gate on the golden fixture sets.
+Stage 2 (0.1.0, unreleased): monorepo, Rust core with the full Macumba
+Mono engine (optimal-path DP, continuity, fair-curve, semantic detail
+protection, compact serializer) at byte parity with the Python v2.4.0
+reference on the golden mono-24 fixture set, CLI, Python and WASM
+bindings. Macumba Color port is next.
 
 ## License
 
