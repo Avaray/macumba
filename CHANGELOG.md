@@ -6,6 +6,8 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.1.0] - TBD
+
 ### Added
 
 - WASM stage: full `convertMono`/`convertColor` API with partial

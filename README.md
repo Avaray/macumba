@@ -1,5 +1,11 @@
 # Macumba
 
+[![CI](https://github.com/Avaray/macumba/actions/workflows/ci.yml/badge.svg)](https://github.com/Avaray/macumba/actions/workflows/ci.yml)
+[![crates.io](https://img.shields.io/crates/v/macumba.svg)](https://crates.io/crates/macumba)
+[![PyPI](https://img.shields.io/pypi/v/macumba-svg.svg)](https://pypi.org/project/macumba-svg/)
+[![npm](https://img.shields.io/npm/v/macumba.svg)](https://www.npmjs.com/package/macumba)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+
 Black magic for silhouettes. Macumba turns AI-generated pictograms and
 flat illustrations into clean, small, icon-ready SVG.
 
@@ -44,8 +50,9 @@ JavaScript / WebAssembly:
 
 ## Status
 
-Stage 4 (0.1.0, unreleased): monorepo, Rust core with both engines,
-parallel CLI and Python package (`macumba-svg`, CLI parity, type stubs).
+0.1.0: monorepo, Rust core with both engines, parallel CLI, Python
+package (`macumba-svg`, CLI parity, type stubs) and WASM package
+(`macumba`, browser demo at dav.one/macumba/).
 Macumba Mono (optimal-path DP, continuity, fair-curve, semantic detail
 protection, compact serializer) is at byte parity with the Python
 v2.4.0 reference on the golden mono-24 fixture set (24/24). Macumba

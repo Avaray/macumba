@@ -20,7 +20,9 @@
   "files": [
     "pkg/macumba.js",
     "pkg/macumba.d.ts",
-    "pkg/macumba_bg.wasm"
+    "pkg/macumba_bg.wasm",
+    "README.md",
+    "LICENSE"
   ],
   "scripts": {
     "build": "wasm-pack build --target web --out-dir pkg --out-name macumba"
@@ -31,5 +33,10 @@
       "import": "./pkg/macumba.js"
     }
   },
-  "sideEffects": false
+  "sideEffects": false,
+  "publishConfig": {
+    "access": "public",
+    "provenance": true
+  },
+  "bugs": "https://github.com/Avaray/macumba/issues"
 }
