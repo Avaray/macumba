@@ -1,0 +1,20 @@
+[package]
+name = "macumba"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+homepage.workspace = true
+repository.workspace = true
+description = "Macumba CLI: black magic for silhouettes, raster pictograms to clean SVG."
+keywords = ["cli", "svg", "vectorizer", "pictogram", "icon"]
+categories = ["command-line-utilities", "multimedia::images"]
+
+[[bin]]
+name = "macumba"
+path = "src/main.rs"
+
+[dependencies]
+macumba-core = { workspace = true, features = ["serde"] }
+image = { version = "0.25", default-features = false, features = ["png", "jpeg", "webp"] }
+serde_json.workspace = true

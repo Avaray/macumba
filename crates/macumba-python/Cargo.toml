@@ -1,0 +1,19 @@
+[package]
+name = "macumba-python"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+homepage.workspace = true
+repository.workspace = true
+description = "Python bindings for Macumba (PyPI: macumba-svg)."
+publish = false
+
+[lib]
+name = "macumba"
+crate-type = ["cdylib"]
+
+[dependencies]
+macumba-core = { workspace = true, features = ["serde"] }
+pyo3 = { version = "0.25", features = ["abi3-py310", "extension-module"] }
+serde_json.workspace = true
