@@ -50,6 +50,11 @@ impl Engine {
 
 /// Mono config. Defaults match the Macumba Mono v2.4.0 preset.
 #[derive(Debug, Clone, PartialEq)]
+#[cfg_attr(feature = "serde", derive(serde::Deserialize))]
+#[cfg_attr(
+    feature = "serde",
+    serde(default, rename_all = "camelCase", deny_unknown_fields)
+)]
 pub struct MonoConfig {
     pub canvas_size: u32,
     pub padding_ratio: f64,
@@ -143,6 +148,11 @@ impl Default for MonoConfig {
 
 /// Color config. Defaults match the Macumba Color v0.1.0 prototype.
 #[derive(Debug, Clone, PartialEq)]
+#[cfg_attr(feature = "serde", derive(serde::Deserialize))]
+#[cfg_attr(
+    feature = "serde",
+    serde(default, rename_all = "camelCase", deny_unknown_fields)
+)]
 pub struct ColorConfig {
     pub canvas_size: u32,
     pub padding_ratio: f64,

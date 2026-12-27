@@ -1,0 +1,47 @@
+---
+title: "Macumba"
+description: "Black magic for silhouettes: mono-pictogram and flat raster graphics converted to clean, icon-ready SVG, in the browser, CLI, Python and Rust."
+created: 2026-12-27
+---
+
+import MacumbaDemo from "@/components/MacumbaDemo.astro";
+
+Macumba is black magic for silhouettes: a specialized vectorizer that turns
+character silhouettes, mono-pictograms and flat graphics into clean,
+icon-ready SVG. It is not a general-purpose photo tracer — it knows its
+craft and does it well.
+
+Two engines share one Rust core:
+
+- **Macumba Mono** — black-and-white silhouettes and mono-pictograms.
+  One path, `fill="currentColor"`, `fill-rule="evenodd"`, square viewBox,
+  normalized padding. Tailwind-ready: color it with `text-*`, size it
+  with `w-*`/`h-*`.
+- **Macumba Color** — flat graphics with thick outlines: background
+  removal, palette quantization, region tracing, outline layer on top.
+
+Try it right here. The demo runs entirely in your browser via
+WebAssembly; your image never leaves your machine.
+
+<MacumbaDemo />
+
+## Use it everywhere
+
+The same core ships as:
+
+- **CLI** — `macumba mono input.png`, `macumba color ./icons --jobs 0`,
+  batch conversion with JSON quality reports and HTML previews.
+- **Python** — `pip install macumba-svg`, then
+  `from macumba import convert_mono, convert_color`. The wheel carries
+  the compiled Rust core via PyO3; no Pillow needed.
+- **npm** — `npm install macumba` for the WebAssembly package with
+  TypeScript types, exactly what powers the demo above.
+- **Rust** — `macumba-core`, pure and IO-free: RGBA pixels plus config
+  in, SVG plus quality report out.
+
+Every conversion returns a quality report: command count, SVG size,
+render-back IoU, topology and continuity metrics — so a whole icon
+collection can be gated in CI, not eyeballed one file at a time.
+
+Macumba is MIT-licensed. Source, issues and releases live on
+[GitHub](https://github.com/Avaray/macumba).

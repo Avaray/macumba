@@ -8,6 +8,11 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- WASM stage: full `convertMono`/`convertColor` API with partial
+  camelCase configs and TypeScript types (`MonoConfig`, `ColorConfig`,
+  `Report`, `MacumbaOutput`) in the npm `macumba` package (WASM + types
+  only, no binaries), plus an Astro demo component and dav.one
+  `projects` page entry under `web/` (dav.one/macumba/).
 - CLI stage: real parallel `--jobs` (order-preserving, `--fail-fast`,
   `--quiet`, duplicate-output rejection, argument validation, exit
   codes 0/1/2) with integration tests.
