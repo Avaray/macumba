@@ -12,7 +12,7 @@ and the project uses [Semantic Versioning](https://semver.org/).
   gated by synthetic in-code tests until the author's own color
   fixtures land. Mono-24 fixtures are the author's own.
 
-## [0.1.0] - TBD
+## [0.1.0] - 2026-12-27
 
 ### Added
 
