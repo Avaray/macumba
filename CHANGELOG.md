@@ -6,7 +6,21 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- `preserve_framing` option (CLI `--preserve-framing`, Python
+  `preserve_framing=True`, WASM `preserveFraming`): keep the original
+  image composition instead of the default icon normalization (bbox
+  crop + padding safe zone + re-centering), which deliberately
+  reframes element positions relative to the frame.
+
 ### Fixed
+
+- Macumba Color: fill layers are now clipped to the traced foreground
+  silhouette (`clipPath`) and the fill tuck keeps a 2px guard band
+  inside the silhouette, so color can no longer peek outside the
+  black outline where the outline is thin or tracing smoothing makes
+  fill and outline boundaries wobble against each other.
 
 - WASM release build: wasm-opt now gets explicit feature flags
   (bulk-memory, nontrapping-float-to-int, sign-ext, mutable-globals),

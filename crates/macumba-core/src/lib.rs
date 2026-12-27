@@ -59,6 +59,12 @@ impl Engine {
 pub struct MonoConfig {
     pub canvas_size: u32,
     pub padding_ratio: f64,
+    /// Keep the original image framing instead of cropping to the
+    /// foreground bounding box and re-centering it in the safe zone.
+    /// The whole raster is fitted into the canvas (padding ignored),
+    /// so element positions match the source. Default `false`: icon
+    /// normalization (bbox crop + `padding_ratio` safe zone).
+    pub preserve_framing: bool,
     /// `None` = Otsu auto threshold.
     pub threshold: Option<u8>,
     pub min_component_area: u32,
@@ -105,6 +111,7 @@ impl Default for MonoConfig {
         Self {
             canvas_size: 512,
             padding_ratio: 0.0625,
+            preserve_framing: false,
             threshold: None,
             min_component_area: 12,
             min_hole_area: 12,
@@ -157,6 +164,8 @@ impl Default for MonoConfig {
 pub struct ColorConfig {
     pub canvas_size: u32,
     pub padding_ratio: f64,
+    /// See `MonoConfig::preserve_framing`.
+    pub preserve_framing: bool,
     /// Palette quantization.
     pub max_colors: u32,
     pub merge_color_distance: f64,
@@ -181,6 +190,7 @@ impl Default for ColorConfig {
         Self {
             canvas_size: 512,
             padding_ratio: 0.0625,
+            preserve_framing: false,
             max_colors: 14,
             merge_color_distance: 20.0,
             outline_detection: true,
@@ -321,6 +331,41 @@ fn round_to(value: f64, decimals: i32) -> f64 {
     (value * factor).round_ties_even() / factor
 }
 
+/// Framing transform: returns (origin_x, origin_y, scale, offset_x,
+/// offset_y) mapping source pixels to canvas coordinates as
+/// `(x - origin_x) * scale + offset_x`. Default icon normalization
+/// crops to the foreground bbox and centers it inside the padding
+/// safe zone, which deliberately reframes the composition (uniform
+/// scale, so proportions are preserved, but positions relative to
+/// the frame change). `preserve_framing` fits the whole raster into
+/// the canvas instead, keeping the original composition.
+pub(crate) fn framing(
+    preserve_framing: bool,
+    canvas_size: u32,
+    padding_ratio: f64,
+    image_w: usize,
+    image_h: usize,
+    bbox: (usize, usize, usize, usize),
+) -> (f64, f64, f64, f64, f64) {
+    let canvas = canvas_size as f64;
+    let (origin_x, origin_y, source_width, source_height, available) = if preserve_framing {
+        (0.0, 0.0, image_w as f64, image_h as f64, canvas)
+    } else {
+        let (min_x, min_y, max_x, max_y) = bbox;
+        (
+            min_x as f64,
+            min_y as f64,
+            (max_x - min_x) as f64,
+            (max_y - min_y) as f64,
+            canvas - 2.0 * canvas * padding_ratio,
+        )
+    };
+    let scale = (available / source_width).min(available / source_height);
+    let offset_x = (canvas - source_width * scale) / 2.0;
+    let offset_y = (canvas - source_height * scale) / 2.0;
+    (origin_x, origin_y, scale, offset_x, offset_y)
+}
+
 /// Convert a black-and-white silhouette / mono-pictogram raster to SVG.
 /// Faithful Rust port of the Python Macumba Mono v2.4.0 engine, gated by
 /// byte-identical output on the golden mono-24 fixture set. Opt-in
@@ -418,14 +463,14 @@ pub fn convert_mono(image: &Image<'_>, config: &MonoConfig) -> Result<Output, Er
             }
         }
     }
-    let source_width = (max_x - min_x) as f64;
-    let source_height = (max_y - min_y) as f64;
-    let canvas = config.canvas_size as f64;
-    let padding = canvas * config.padding_ratio;
-    let available = canvas - 2.0 * padding;
-    let scale = (available / source_width).min(available / source_height);
-    let offset_x = (canvas - source_width * scale) / 2.0;
-    let offset_y = (canvas - source_height * scale) / 2.0;
+    let (origin_x, origin_y, scale, offset_x, offset_y) = framing(
+        config.preserve_framing,
+        config.canvas_size,
+        config.padding_ratio,
+        w,
+        h,
+        (min_x, min_y, max_x, max_y),
+    );
 
     let loops = if config.optimal_path {
         port_a::boundary_loops(&mask, w, h)
@@ -444,8 +489,8 @@ pub fn convert_mono(image: &Image<'_>, config: &MonoConfig) -> Result<Output, Er
             .iter()
             .map(|&(x, y)| {
                 (
-                    (x - min_x as f64) * scale + offset_x,
-                    (y - min_y as f64) * scale + offset_y,
+                    (x - origin_x) * scale + offset_x,
+                    (y - origin_y) * scale + offset_y,
                 )
             })
             .collect();
@@ -772,5 +817,31 @@ mod tests {
             ),
             Err(Error::EmptyForeground)
         );
+    }
+
+    #[test]
+    fn preserve_framing_keeps_original_positions() {
+        // Asymmetric composition in a 512 frame: default normalization
+        // crops to the bbox and re-centers (reframing), preserve_framing
+        // must keep the rectangle at its source coordinates.
+        let rgba = image_from_mask(512, 512, |x, y| {
+            (50..200).contains(&x) && (80..280).contains(&y)
+        });
+        let image = Image {
+            width: 512,
+            height: 512,
+            rgba: &rgba,
+        };
+        let preserved = convert_mono(
+            &image,
+            &MonoConfig {
+                preserve_framing: true,
+                ..MonoConfig::default()
+            },
+        )
+        .unwrap();
+        assert!(preserved.svg.contains("M50 80"), "{}", preserved.svg);
+        let normalized = convert_mono(&image, &MonoConfig::default()).unwrap();
+        assert!(!normalized.svg.contains("M50 80"), "{}", normalized.svg);
     }
 }

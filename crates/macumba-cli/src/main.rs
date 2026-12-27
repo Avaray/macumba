@@ -31,6 +31,7 @@ OPTIONS:
         --threshold <n>      Fixed threshold 0-255, mono (default: Otsu)
         --max-colors <n>     Palette size, color (default: 14)
         --no-smooth          Straight-line paths instead of cubic smoothing
+        --preserve-framing   Keep original composition; no bbox crop/safe zone
         --fail-fast          Stop after the first conversion error
     -q, --quiet              Do not print per-file progress
     -h, --help               Print this help
@@ -101,6 +102,10 @@ fn parse_args(argv: &[String]) -> Result<Option<Args>, String> {
             }
             "-r" | "--recursive" => args.recursive = true,
             "--no-smooth" => args.mono.smooth = false,
+            "--preserve-framing" => {
+                args.mono.preserve_framing = true;
+                args.color.preserve_framing = true;
+            }
             "--fail-fast" => args.fail_fast = true,
             "-q" | "--quiet" => args.quiet = true,
             "-o" | "--output-dir" => args.output_dir = Some(next(&mut i, a)?.into()),

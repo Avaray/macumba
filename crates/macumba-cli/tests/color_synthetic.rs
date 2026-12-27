@@ -64,3 +64,46 @@ fn color_synthetic_gate() {
     let again = convert_color(&image, &ColorConfig::default()).unwrap();
     assert_eq!(out.svg, again.svg);
 }
+
+#[test]
+fn color_fills_are_clipped_to_silhouette() {
+    // Thin outline (3px at 256): the old 3px tuck reached the
+    // silhouette edge and smoothing pushed color outside the contour.
+    let size = 256u32;
+    let mut rgba = vec![0u8; (size * size * 4) as usize];
+    let c = size as f64 / 2.0;
+    for y in 0..size {
+        for x in 0..size {
+            let (dx, dy) = (x as f64 - c, y as f64 - c);
+            let dist = (dx * dx + dy * dy).sqrt();
+            let px: [u8; 4] = if dist > c * 0.9 {
+                [0, 0, 0, 0]
+            } else if dist > c * 0.9 - 3.0 {
+                [10, 10, 10, 255]
+            } else {
+                [220, 40, 40, 255]
+            };
+            let i = ((y * size + x) * 4) as usize;
+            rgba[i..i + 4].copy_from_slice(&px);
+        }
+    }
+    let image = Image {
+        rgba: &rgba,
+        width: size,
+        height: size,
+    };
+    let out = convert_color(&image, &ColorConfig::default()).unwrap();
+    assert!(
+        out.svg.contains("<clipPath id=\"macumba-clip-"),
+        "{}",
+        out.svg
+    );
+    assert!(out.svg.contains("clip-path=\"url(#macumba-clip-"));
+    // Outline layer is rendered after (outside) the clipped group.
+    let group_end = out.svg.find("</g>").expect("clipped group");
+    assert!(
+        out.svg[group_end..].contains("fill=\"#0a0a0a\""),
+        "{}",
+        out.svg
+    );
+}

@@ -350,6 +350,31 @@ fn dilate_into(mask: &[bool], allowed: &[bool], w: usize, h: usize, pixels: u32)
     grown
 }
 
+/// Erode a mask by `pixels` 4-neighbour steps.
+fn erode(mask: &[bool], w: usize, h: usize, pixels: u32) -> Vec<bool> {
+    let mut shrunk = mask.to_vec();
+    for _ in 0..pixels {
+        let prev = shrunk.clone();
+        for y in 0..h {
+            for x in 0..w {
+                if prev[y * w + x]
+                    && (y == 0
+                        || !prev[(y - 1) * w + x]
+                        || y + 1 >= h
+                        || !prev[(y + 1) * w + x]
+                        || x == 0
+                        || !prev[y * w + x - 1]
+                        || x + 1 >= w
+                        || !prev[y * w + x + 1])
+                {
+                    shrunk[y * w + x] = false;
+                }
+            }
+        }
+    }
+    shrunk
+}
+
 /// Trace one binary mask with the Macumba Mono core. Returns (path data,
 /// segment count, sampled polygons for render-back).
 fn trace_mask(
@@ -612,16 +637,18 @@ pub fn convert_color(image: &Image<'_>, config: &ColorConfig) -> Result<Output, 
     }
     let source_width = (max_x - min_x) as f64;
     let source_height = (max_y - min_y) as f64;
-    let canvas = config.canvas_size as f64;
-    let padding = canvas * config.padding_ratio;
-    let available = canvas - 2.0 * padding;
-    let scale = (available / source_width).min(available / source_height);
-    let offset_x = (canvas - source_width * scale) / 2.0;
-    let offset_y = (canvas - source_height * scale) / 2.0;
+    let (origin_x, origin_y, scale, offset_x, offset_y) = crate::framing(
+        config.preserve_framing,
+        config.canvas_size,
+        config.padding_ratio,
+        w,
+        h,
+        (min_x, min_y, max_x, max_y),
+    );
     let transform = |x: f64, y: f64| -> Point {
         (
-            (x - min_x as f64) * scale + offset_x,
-            (y - min_y as f64) * scale + offset_y,
+            (x - origin_x) * scale + offset_x,
+            (y - origin_y) * scale + offset_y,
         )
     };
     let mut mono_config = config.mono.clone();
@@ -632,6 +659,7 @@ pub fn convert_color(image: &Image<'_>, config: &ColorConfig) -> Result<Output, 
     let mut layers: Vec<(String, String, Vec<Vec<Point>>)> = Vec::new();
     let mut segment_count = 0usize;
     let mut used_colors: Vec<String> = Vec::new();
+    let tuck_guard = erode(&foreground, w, h, 2);
     let areas: Vec<usize> = (0..palette.len())
         .map(|index| label_map.iter().filter(|&&v| v == index as i32).count())
         .collect();
@@ -642,7 +670,17 @@ pub fn convert_color(image: &Image<'_>, config: &ColorConfig) -> Result<Output, 
         if !mask.iter().any(|&m| m) {
             continue;
         }
-        let tucked = dilate_into(&mask, &foreground, w, h, config.tuck_pixels);
+        // Tuck under the outline, but never reach the silhouette edge:
+        // with a thin outline the old 3px dilation ran straight through
+        // it to the foreground boundary, and tracing smoothing then
+        // pushed color outside the contour. Keep a 2px guard band
+        // inside the silhouette (the clip below is the hard guarantee).
+        let allowed: Vec<bool> = tuck_guard
+            .iter()
+            .zip(&mask)
+            .map(|(&guard, &own)| guard || own)
+            .collect();
+        let tucked = dilate_into(&mask, &allowed, w, h, config.tuck_pixels);
         let (path, segments, polygons) =
             trace_mask(&tucked, w, h, &transform, &mono_config, config.cleanup_area);
         if path.is_empty() {
@@ -655,6 +693,7 @@ pub fn convert_color(image: &Image<'_>, config: &ColorConfig) -> Result<Output, 
     }
 
     let mut outline_color = None;
+    let mut has_outline_layer = false;
     if outline_count > 0 {
         let mut channels: [Vec<f64>; 3] = [Vec::new(), Vec::new(), Vec::new()];
         for (index, &is_outline) in outline.iter().enumerate() {
@@ -681,16 +720,39 @@ pub fn convert_color(image: &Image<'_>, config: &ColorConfig) -> Result<Output, 
         );
         if !path.is_empty() {
             layers.push((outline_color.clone().expect("set above"), path, polygons));
+            has_outline_layer = true;
             segment_count += segments;
         }
     }
 
-    let path_elements: String = layers
-        .iter()
-        .map(|(color, path, _)| {
-            format!("<path fill=\"{color}\" fill-rule=\"evenodd\" d=\"{path}\"/>")
-        })
-        .collect();
+    // Hard guarantee against color peeking outside the contour: clip
+    // every fill layer to the traced foreground silhouette. Fill and
+    // outline are traced independently, so their smoothed boundaries
+    // wobble against each other by ~1px; without the clip that wobble
+    // shows as colored fringes outside the black outline, especially
+    // where the outline is thin. The outline layer itself stays
+    // unclipped on top.
+    let (silhouette_path, _, _) = trace_mask(&foreground, w, h, &transform, &mono_config, 0);
+    let fill_count = layers.len() - usize::from(has_outline_layer);
+    let layer_element = |(color, path, _): &(String, String, Vec<Vec<Point>>)| {
+        format!("<path fill=\"{color}\" fill-rule=\"evenodd\" d=\"{path}\"/>")
+    };
+    let fill_elements: String = layers[..fill_count].iter().map(layer_element).collect();
+    let outline_element: String = layers[fill_count..].iter().map(layer_element).collect();
+    let path_elements = if silhouette_path.is_empty() || fill_elements.is_empty() {
+        format!("{fill_elements}{outline_element}")
+    } else {
+        // Deterministic id from the silhouette path, so several inline
+        // Macumba SVGs on one page do not collide.
+        let mut hash: u64 = 0xcbf2_9ce4_8422_2325;
+        for byte in silhouette_path.bytes() {
+            hash ^= u64::from(byte);
+            hash = hash.wrapping_mul(0x0000_0100_0000_01b3);
+        }
+        format!(
+            "<defs><clipPath id=\"macumba-clip-{hash:016x}\"><path clip-rule=\"evenodd\" d=\"{silhouette_path}\"/></clipPath></defs><g clip-path=\"url(#macumba-clip-{hash:016x})\">{fill_elements}</g>{outline_element}"
+        )
+    };
     let svg = format!(
         "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 {c} {c}\">{path_elements}</svg>\n",
         c = config.canvas_size
@@ -743,8 +805,8 @@ pub fn convert_color(image: &Image<'_>, config: &ColorConfig) -> Result<Output, 
     let resized_h = ((source_height * scale).round_ties_even() as usize).max(1);
     let resized = lanczos_resize(&crop, crop_w, crop_h, resized_w, resized_h);
     let mut reference = vec![[0.0f64; 4]; canvas_usize * canvas_usize];
-    let place_x = offset_x.round_ties_even() as isize;
-    let place_y = offset_y.round_ties_even() as isize;
+    let place_x = (offset_x + (min_x as f64 - origin_x) * scale).round_ties_even() as isize;
+    let place_y = (offset_y + (min_y as f64 - origin_y) * scale).round_ties_even() as isize;
     for y in 0..resized_h {
         for x in 0..resized_w {
             let tx = place_x + x as isize;

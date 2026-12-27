@@ -60,6 +60,7 @@ struct MonoOptions {
     fair_curve: bool,
     semantic_detail_protection: bool,
     compact_path: bool,
+    preserve_framing: bool,
 }
 
 impl MonoOptions {
@@ -77,6 +78,7 @@ impl MonoOptions {
             fair_curve: self.fair_curve,
             semantic_detail_protection: self.semantic_detail_protection,
             compact_path: self.compact_path,
+            preserve_framing: self.preserve_framing,
             ..MonoConfig::default()
         }
     }
@@ -90,6 +92,7 @@ struct ColorOptions {
     outline_detection: bool,
     min_region_area: u32,
     tuck_pixels: u32,
+    preserve_framing: bool,
 }
 
 impl ColorOptions {
@@ -101,6 +104,7 @@ impl ColorOptions {
             outline_detection: self.outline_detection,
             min_region_area: self.min_region_area,
             tuck_pixels: self.tuck_pixels,
+            preserve_framing: self.preserve_framing,
             ..ColorConfig::default()
         }
     }
@@ -163,7 +167,7 @@ fn decode(data: &[u8]) -> PyResult<(Vec<u8>, u32, u32)> {
 /// Convert a mono-pictogram RGBA raster to SVG.
 /// Returns {"svg": str, "report": dict}.
 #[pyfunction]
-#[pyo3(signature = (rgba, width, height, *, cleanup=12, epsilon=1.0, canvas=512, padding=0.0625, threshold=None, smooth=true, optimal_path=true, continuity=true, fair_curve=true, semantic_detail_protection=true, compact_path=true))]
+#[pyo3(signature = (rgba, width, height, *, cleanup=12, epsilon=1.0, canvas=512, padding=0.0625, threshold=None, smooth=true, optimal_path=true, continuity=true, fair_curve=true, semantic_detail_protection=true, compact_path=true, preserve_framing=false))]
 #[allow(clippy::too_many_arguments)]
 fn convert_mono_py<'py>(
     py: Python<'py>,
@@ -181,6 +185,7 @@ fn convert_mono_py<'py>(
     fair_curve: bool,
     semantic_detail_protection: bool,
     compact_path: bool,
+    preserve_framing: bool,
 ) -> PyResult<Bound<'py, PyDict>> {
     run_mono(
         py,
@@ -199,13 +204,14 @@ fn convert_mono_py<'py>(
             fair_curve,
             semantic_detail_protection,
             compact_path,
+            preserve_framing,
         },
     )
 }
 
 /// Convert a flat color RGBA raster to SVG.
 #[pyfunction]
-#[pyo3(signature = (rgba, width, height, *, max_colors=14, canvas=512, padding=0.0625, outline_detection=true, min_region_area=40, tuck_pixels=3))]
+#[pyo3(signature = (rgba, width, height, *, max_colors=14, canvas=512, padding=0.0625, outline_detection=true, min_region_area=40, tuck_pixels=3, preserve_framing=false))]
 #[allow(clippy::too_many_arguments)]
 fn convert_color_py<'py>(
     py: Python<'py>,
@@ -218,6 +224,7 @@ fn convert_color_py<'py>(
     outline_detection: bool,
     min_region_area: u32,
     tuck_pixels: u32,
+    preserve_framing: bool,
 ) -> PyResult<Bound<'py, PyDict>> {
     run_color(
         py,
@@ -231,6 +238,7 @@ fn convert_color_py<'py>(
             outline_detection,
             min_region_area,
             tuck_pixels,
+            preserve_framing,
         },
     )
 }
@@ -238,7 +246,7 @@ fn convert_color_py<'py>(
 /// Decode PNG/JPEG/WebP bytes in Rust and convert with Mono.
 /// Used by the Python CLI so the wheel needs no Pillow dependency.
 #[pyfunction]
-#[pyo3(signature = (data, *, cleanup=12, epsilon=1.0, canvas=512, padding=0.0625, threshold=None, smooth=true, optimal_path=true, continuity=true, fair_curve=true, semantic_detail_protection=true, compact_path=true))]
+#[pyo3(signature = (data, *, cleanup=12, epsilon=1.0, canvas=512, padding=0.0625, threshold=None, smooth=true, optimal_path=true, continuity=true, fair_curve=true, semantic_detail_protection=true, compact_path=true, preserve_framing=false))]
 #[allow(clippy::too_many_arguments)]
 fn convert_mono_bytes_py<'py>(
     py: Python<'py>,
@@ -254,6 +262,7 @@ fn convert_mono_bytes_py<'py>(
     fair_curve: bool,
     semantic_detail_protection: bool,
     compact_path: bool,
+    preserve_framing: bool,
 ) -> PyResult<Bound<'py, PyDict>> {
     let (rgba, width, height) = decode(data)?;
     run_mono(
@@ -273,13 +282,14 @@ fn convert_mono_bytes_py<'py>(
             fair_curve,
             semantic_detail_protection,
             compact_path,
+            preserve_framing,
         },
     )
 }
 
 /// Decode PNG/JPEG/WebP bytes in Rust and convert with Color.
 #[pyfunction]
-#[pyo3(signature = (data, *, max_colors=14, canvas=512, padding=0.0625, outline_detection=true, min_region_area=40, tuck_pixels=3))]
+#[pyo3(signature = (data, *, max_colors=14, canvas=512, padding=0.0625, outline_detection=true, min_region_area=40, tuck_pixels=3, preserve_framing=false))]
 #[allow(clippy::too_many_arguments)]
 fn convert_color_bytes_py<'py>(
     py: Python<'py>,
@@ -290,6 +300,7 @@ fn convert_color_bytes_py<'py>(
     outline_detection: bool,
     min_region_area: u32,
     tuck_pixels: u32,
+    preserve_framing: bool,
 ) -> PyResult<Bound<'py, PyDict>> {
     let (rgba, width, height) = decode(data)?;
     run_color(
@@ -304,6 +315,7 @@ fn convert_color_bytes_py<'py>(
             outline_detection,
             min_region_area,
             tuck_pixels,
+            preserve_framing,
         },
     )
 }

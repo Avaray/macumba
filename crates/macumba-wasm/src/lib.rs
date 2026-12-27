@@ -10,6 +10,7 @@ const TS_TYPES: &'static str = r#"
 export interface MonoConfig {
   canvasSize?: number;
   paddingRatio?: number;
+  preserveFraming?: boolean;
   threshold?: number | null;
   minComponentArea?: number;
   minHoleArea?: number;
@@ -52,6 +53,7 @@ export interface MonoConfig {
 export interface ColorConfig {
   canvasSize?: number;
   paddingRatio?: number;
+  preserveFraming?: boolean;
   maxColors?: number;
   mergeColorDistance?: number;
   outlineDetection?: boolean;
