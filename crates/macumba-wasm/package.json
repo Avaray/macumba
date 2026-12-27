@@ -1,0 +1,17 @@
+{
+  "name": "macumba",
+  "version": "0.1.0",
+  "description": "Black magic for silhouettes: mono-pictogram and flat raster to clean SVG (WebAssembly).",
+  "license": "MIT",
+  "author": "Dawid Wasowski <contact@dav.one>",
+  "homepage": "https://dav.one/macumba/",
+  "repository": "https://github.com/Avaray/macumba",
+  "keywords": ["svg", "vectorizer", "pictogram", "silhouette", "icon", "wasm"],
+  "type": "module",
+  "main": "pkg/macumba.js",
+  "types": "pkg/macumba.d.ts",
+  "files": ["pkg/macumba.js", "pkg/macumba.d.ts", "pkg/macumba_bg.wasm"],
+  "scripts": {
+    "build": "wasm-pack build --target web --out-dir pkg --out-name macumba"
+  }
+}

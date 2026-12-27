@@ -1,0 +1,40 @@
+# AGENTS.md
+
+Rules for working on Macumba, modeled on the ime project practices.
+
+## Project
+
+- Macumba is black magic for silhouettes: specialized vectorization of
+  character silhouettes, mono-pictograms and flat graphics into clean,
+  icon-ready SVG. Not a general-purpose vectorizer.
+- One Rust core (`crates/macumba-core`, no IO) backs the CLI, the Python
+  module and the WASM package. Never fork engine logic into a binding.
+- Engines: Macumba Mono (black-and-white) and Macumba Color (flat).
+- Mono output is always one path, `fill="currentColor"`,
+  `fill-rule="evenodd"`, square viewBox, normalized padding.
+
+## Conventions
+
+- Code, comments, commits and documentation in English.
+- Conventional Commits: `feat(core): ...`, `fix(cli): ...`,
+  `docs: ...`, `chore(ci): ...`. Body explains why and how verified.
+- Keep a Changelog: every user-visible change lands in `CHANGELOG.md`
+  under Unreleased in the same commit.
+- One SemVer version for the whole repo and all packages.
+- Test-first where practical; golden fixtures in `tests/fixtures/`
+  (mono-24, flat-53) gate engine changes. Fixture output changes must be
+  deliberate, reviewed and changelogged.
+- `cargo fmt`, `cargo clippy -- -D warnings`, `cargo test` must pass.
+
+## Distribution names
+
+- crates.io: `macumba` (CLI), `macumba-core` (library).
+- PyPI: `macumba-svg` (import module and command stay `macumba`).
+- npm: `macumba`, WASM + TypeScript types only, no Rust binaries.
+- Demo: https://dav.one/macumba/
+- License: MIT.
+
+## Publication
+
+- Nothing is published, reserved or made public without Dawid's explicit
+  signal. Release workflow is tag/manual triggered only.
