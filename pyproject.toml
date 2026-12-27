@@ -33,6 +33,7 @@ macumba = "macumba.cli:main"
 [project.urls]
 Homepage = "https://dav.one/macumba/"
 Repository = "https://github.com/Avaray/macumba"
+Documentation = "https://github.com/Avaray/macumba"
 Changelog = "https://github.com/Avaray/macumba/blob/main/CHANGELOG.md"
 Issues = "https://github.com/Avaray/macumba/issues"
 

@@ -6,6 +6,7 @@ license.workspace = true
 authors.workspace = true
 homepage.workspace = true
 repository.workspace = true
+documentation.workspace = true
 description = "Python bindings for Macumba (PyPI: macumba-svg)."
 publish = false
 

@@ -10,6 +10,7 @@ license = "MIT"
 authors = ["Dawid Wasowski <contact@dav.one>"]
 homepage = "https://dav.one/macumba/"
 repository = "https://github.com/Avaray/macumba"
+documentation = "https://github.com/Avaray/macumba"
 
 [workspace.dependencies]
 macumba-core = { path = "crates/macumba-core", version = "0.1.0" }
