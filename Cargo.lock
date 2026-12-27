@@ -164,7 +164,7 @@ checksum = "8cccbe505377e09edd634cc071be482879f2a2c6e8503a71693da34dba924308"
 
 [[package]]
 name = "macumba"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "image",
  "macumba-core",
@@ -173,14 +173,14 @@ dependencies = [
 
 [[package]]
 name = "macumba-core"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "serde",
 ]
 
 [[package]]
 name = "macumba-python"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "image",
  "macumba-core",
@@ -190,7 +190,7 @@ dependencies = [
 
 [[package]]
 name = "macumba-wasm"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "js-sys",
  "macumba-core",

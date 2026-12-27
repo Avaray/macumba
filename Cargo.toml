@@ -4,7 +4,7 @@ members = ["crates/macumba-core", "crates/macumba-cli", "crates/macumba-python",
 default-members = ["crates/macumba-core", "crates/macumba-cli"]
 
 [workspace.package]
-version = "0.1.0"
+version = "0.1.1"
 edition = "2021"
 license = "MIT"
 authors = ["Dawid Wasowski <contact@dav.one>"]
@@ -13,7 +13,7 @@ repository = "https://github.com/Avaray/macumba"
 documentation = "https://github.com/Avaray/macumba"
 
 [workspace.dependencies]
-macumba-core = { path = "crates/macumba-core", version = "0.1.0" }
+macumba-core = { path = "crates/macumba-core", version = "0.1.1" }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 

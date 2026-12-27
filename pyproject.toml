@@ -4,7 +4,7 @@ build-backend = "maturin"
 
 [project]
 name = "macumba-svg"
-version = "0.1.0"
+version = "0.1.1"
 description = "Black magic for silhouettes: mono-pictogram and flat raster to clean SVG."
 readme = "README.md"
 license = { text = "MIT" }
