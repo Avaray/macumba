@@ -6,6 +6,13 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+
+- WASM release build: wasm-opt now gets explicit feature flags
+  (bulk-memory, nontrapping-float-to-int, sign-ext, mutable-globals),
+  since `strip = true` removes the `target_features` section wasm-opt
+  would otherwise detect them from.
+
 ### Removed
 
 - Bundled flat color fixture graphics (no rights to them); Color is
