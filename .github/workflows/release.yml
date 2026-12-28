@@ -54,15 +54,20 @@ jobs:
         include:
           - os: ubuntu-latest
             target: x86_64-unknown-linux-gnu
+            asset: macumba-linux-amd64
           - os: ubuntu-24.04-arm
             target: aarch64-unknown-linux-gnu
+            asset: macumba-linux-arm64
           # macOS binaries temporarily disabled: runner capacity
           # - os: macos-latest
           #   target: aarch64-apple-darwin
+          #   asset: macumba-macos-arm64
           # - os: macos-latest
           #   target: x86_64-apple-darwin
+          #   asset: macumba-macos-amd64
           - os: windows-latest
             target: x86_64-pc-windows-msvc
+            asset: macumba-windows-amd64.exe
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v7
@@ -76,19 +81,12 @@ jobs:
       - name: Package
         shell: bash
         run: |
-          version=$(grep -m1 '^version' Cargo.toml | sed 's/.*"\(.*\)"/\1/')
-          name="macumba-v${version}-${{ matrix.target }}"
-          mkdir "$name"
-          cp README.md LICENSE CHANGELOG.md "$name/"
           if [[ "${{ matrix.os }}" == windows* ]]; then
-            cp "target/${{ matrix.target }}/release/macumba.exe" "$name/"
-            7z a "$name.zip" "$name" >/dev/null
-            echo "ASSET=$name.zip" >> "$GITHUB_ENV"
+            cp "target/${{ matrix.target }}/release/macumba.exe" "${{ matrix.asset }}"
           else
-            cp "target/${{ matrix.target }}/release/macumba" "$name/"
-            tar -czf "$name.tar.gz" "$name"
-            echo "ASSET=$name.tar.gz" >> "$GITHUB_ENV"
+            cp "target/${{ matrix.target }}/release/macumba" "${{ matrix.asset }}"
           fi
+          echo "ASSET=${{ matrix.asset }}" >> "$GITHUB_ENV"
       - uses: actions/upload-artifact@v7
         with:
           name: binary-${{ matrix.target }}
@@ -109,15 +107,28 @@ jobs:
           pattern: binary-*
           merge-multiple: true
           path: dist
-      - name: Checksums and notes from CHANGELOG
+      - name: Release notes from CHANGELOG
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
-          cd dist && sha256sum macumba-* > SHA256SUMS.txt && cd ..
           version="${GITHUB_REF_NAME#v}"
-          awk -v v="$version" '
-            $0 ~ "^## \\[" v "\\]" {flag=1; next}
-            /^## \[/ {flag=0}
-            flag' CHANGELOG.md > notes.md
-          test -s notes.md || echo "Macumba $version" > notes.md
+          {
+            echo "## What's Changed"
+            echo
+            awk -v v="$version" '
+              index($0, "## [" v "]") == 1 {flag=1; next}
+              /^## \[/ {flag=0}
+              flag' CHANGELOG.md
+          } > notes.md
+          prev=$(gh api "repos/$GITHUB_REPOSITORY/tags?per_page=100" --jq '.[].name' | grep -vx "$GITHUB_REF_NAME" | head -1 || true)
+          if [ -n "$prev" ]; then
+            {
+              echo "---"
+              echo
+              echo "**Full Changelog**: https://github.com/$GITHUB_REPOSITORY/compare/$prev...$GITHUB_REF_NAME"
+            } >> notes.md
+          fi
+          cat notes.md
       - name: Create release
         env:
           GH_TOKEN: ${{ github.token }}
