@@ -23,8 +23,6 @@ def convert_mono(
     semantic_detail_protection: bool = ...,
     compact_path: bool = ...,
     preserve_framing: bool = ...,
-    duotone: bool = ...,
-    duotone_opacity: float = ...,
 ) -> MacumbaOutput: ...
 def convert_color(
     rgba: bytes,
@@ -55,8 +53,6 @@ def convert_mono_bytes(
     semantic_detail_protection: bool = ...,
     compact_path: bool = ...,
     preserve_framing: bool = ...,
-    duotone: bool = ...,
-    duotone_opacity: float = ...,
 ) -> MacumbaOutput: ...
 def convert_color_bytes(
     data: bytes,

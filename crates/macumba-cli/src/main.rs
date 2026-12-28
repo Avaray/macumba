@@ -35,9 +35,6 @@ OPTIONS:
                              color (default: 100)
         --no-smooth          Straight-line paths instead of cubic smoothing
         --preserve-framing   Keep original composition; no bbox crop/safe zone
-        --duotone            Duotone mono: tinted fill + solid contour layers
-        --duotone-opacity <f>  Duotone fill opacity 0.15-0.30 (default: 0.2,
-                             implies --duotone)
         --fail-fast          Stop after the first conversion error
     -q, --quiet              Do not print per-file progress
     -h, --help               Print this help
@@ -112,13 +109,6 @@ fn parse_args(argv: &[String]) -> Result<Option<Args>, String> {
                 args.mono.preserve_framing = true;
                 args.color.preserve_framing = true;
             }
-            "--duotone" => args.mono.duotone = true,
-            "--duotone-opacity" => {
-                args.mono.duotone_opacity = next(&mut i, a)?
-                    .parse()
-                    .map_err(|_| "--duotone-opacity must be a number")?;
-                args.mono.duotone = true;
-            }
             "--fail-fast" => args.fail_fast = true,
             "-q" | "--quiet" => args.quiet = true,
             "-o" | "--output-dir" => args.output_dir = Some(next(&mut i, a)?.into()),
@@ -182,9 +172,6 @@ fn parse_args(argv: &[String]) -> Result<Option<Args>, String> {
     }
     if !(0.0..0.5).contains(&args.mono.padding_ratio) {
         return Err("--padding must be in [0, 0.5)".into());
-    }
-    if args.mono.duotone && !(0.15..=0.30).contains(&args.mono.duotone_opacity) {
-        return Err("--duotone-opacity must be in [0.15, 0.30]".into());
     }
     if args.mono.simplify_epsilon < 0.0 {
         return Err("--epsilon must be non-negative".into());

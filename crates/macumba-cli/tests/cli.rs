@@ -48,12 +48,6 @@ fn usage_errors_exit_2() {
         run(&["mono", "x.png", "--padding", "0.9"]).status.code(),
         Some(2)
     );
-    assert_eq!(
-        run(&["mono", "x.png", "--duotone-opacity", "0.5"])
-            .status
-            .code(),
-        Some(2)
-    );
 }
 
 #[test]
@@ -162,35 +156,5 @@ fn duplicate_output_rejected() {
         dir.join("out").to_str().unwrap(),
     ]);
     assert_eq!(out.status.code(), Some(2));
-    let _ = std::fs::remove_dir_all(&dir);
-}
-
-#[test]
-fn duotone_flag_emits_two_layers() {
-    let dir = tmpdir("duotone");
-    let src = fixture("mono-24", "batch6_20261226-205430-8861_00004.png");
-    let out = run(&[
-        "mono",
-        src.to_str().unwrap(),
-        "-o",
-        dir.to_str().unwrap(),
-        "--duotone-opacity",
-        "0.25",
-        "--quiet",
-    ]);
-    assert!(
-        out.status.success(),
-        "{}",
-        String::from_utf8_lossy(&out.stderr)
-    );
-    let svg = std::fs::read_to_string(dir.join(format!(
-        "{}.svg",
-        src.file_stem().unwrap().to_str().unwrap()
-    )))
-    .unwrap();
-    assert_eq!(svg.matches("<path ").count(), 2, "{svg}");
-    assert!(svg.contains("data-layer=\"fill\""));
-    assert!(svg.contains("fill-opacity=\"0.25\""));
-    assert!(svg.contains("data-layer=\"contour\""));
     let _ = std::fs::remove_dir_all(&dir);
 }

@@ -6,6 +6,10 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Removed
+
+- Duotone Mono mode (core `duotone` / `duotone_opacity`, CLI `--duotone` / `--duotone-opacity`, Python `duotone=` / `duotone_opacity=`, WASM `duotone` / `duotoneOpacity`): emitting the traced silhouette as an outline-plus-tint pair does not produce real duotone icons, which need separately drawn primary and secondary shapes, so the mode is removed rather than kept as a misleading approximation. Mono output without duotone is byte-identical to before (mono-24 parity unchanged).
+
 ### Fixed
 
 - Macumba Color fill tuck no longer dilates fills into neighbouring fills, only under the outline: thin stripes keep their width and stripe pairs separated by a thin gap no longer merge (ramen noodles and bowl pattern); median color MAE on the author's flat fixtures improves 10.22 -> 8.84. Golden color fixtures updated.
