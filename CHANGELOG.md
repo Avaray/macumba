@@ -10,128 +10,47 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ### Added
 
-- CLI `--min-region-area <n>` (Rust and Python CLIs, color engine):
-  exposes the existing core/Python/WASM `min_region_area` region-merge
-  threshold. Tuning on the author's flat fixtures after semantic
-  detail protection: 100 saves ~2.7% total size with no visible
-  detail loss, 200 saves ~5.0% but eats texture detail (windmill
-  lattice, gingham lid, jam seeds), and raising
-  `optimal_path_penalty` (1.6/2.2/3.0) cuts commands but not bytes.
+- CLI `--min-region-area <n>` (Rust and Python CLIs, color engine): exposes the existing core/Python/WASM `min_region_area` region-merge threshold. Tuning on the author's flat fixtures after semantic detail protection: 100 saves ~2.7% total size with no visible detail loss, 200 saves ~5.0% but eats texture detail (windmill lattice, gingham lid, jam seeds), and raising `optimal_path_penalty` (1.6/2.2/3.0) cuts commands but not bytes.
 
 ### Changed
 
-- Macumba Color `min_region_area` default raised 40 -> 100 (core,
-  Rust/Python CLI, Python API; WASM inherits the core default):
-  regions below 100 px merge into their surroundings, removing
-  generation noise at ~2.7% smaller total SVG size on the author's
-  flat fixtures with no visible detail or texture loss (protected
-  island details survive at any value; 200 was rejected for eating
-  texture). Golden color fixtures updated.
-
-- Macumba Color semantic detail protection (default on, toggleable):
-  a bimodal outline layer (near-black contour + dark-grey fills) is
-  split so dark fills become fill layers and black pupils/details
-  inside them survive instead of merging into the outline; small
-  compact high-contrast island regions are no longer merged away as
-  noise. Panda eyes, smartwatch screen and sunglasses are back;
-  median color MAE on the author's 60 flat fixtures improves
-  11.43 -> 11.05 at +1% median size. Golden color fixtures updated.
-
-- Duotone Mono mode (opt-in, default off; core `duotone` /
-  `duotone_opacity`, CLI `--duotone` / `--duotone-opacity`, Python
-  `duotone=True` / `duotone_opacity=`, WASM `duotone` /
-  `duotoneOpacity`): the traced geometry is emitted as two
-  `currentColor` layers — a fill at configurable opacity (0.15-0.30,
-  default 0.2) under a solid contour stroke (`canvas_size / 32`
-  wide) — tagged `class`/`data-layer` (`fill`, `contour`) for CSS
-  styling, so one drawing works in filled, outline and duotone
-  variants. With duotone off, Mono output is byte-identical to
-  before (mono-24 parity unchanged).
+- Macumba Color `min_region_area` default raised 40 -> 100 (core, Rust/Python CLI, Python API; WASM inherits the core default): regions below 100 px merge into their surroundings, removing generation noise at ~2.7% smaller total SVG size on the author's flat fixtures with no visible detail or texture loss (protected island details survive at any value; 200 was rejected for eating texture). Golden color fixtures updated.
+- Macumba Color semantic detail protection (default on, toggleable): a bimodal outline layer (near-black contour + dark-grey fills) is split so dark fills become fill layers and black pupils/details inside them survive instead of merging into the outline; small compact high-contrast island regions are no longer merged away as noise. Panda eyes, smartwatch screen and sunglasses are back; median color MAE on the author's 60 flat fixtures improves 11.43 -> 11.05 at +1% median size. Golden color fixtures updated.
+- Duotone Mono mode (opt-in, default off; core `duotone` / `duotone_opacity`, CLI `--duotone` / `--duotone-opacity`, Python `duotone=True` / `duotone_opacity=`, WASM `duotone` / `duotoneOpacity`): the traced geometry is emitted as two `currentColor` layers — a fill at configurable opacity (0.15-0.30, default 0.2) under a solid contour stroke (`canvas_size / 32` wide) — tagged `class`/`data-layer` (`fill`, `contour`) for CSS styling, so one drawing works in filled, outline and duotone variants. With duotone off, Mono output is byte-identical to before (mono-24 parity unchanged).
 
 ### Fixed
 
-- Macumba Color `render_back_iou` for opaque inputs (white
-  background): the reference silhouette was the source alpha, which
-  covers the whole crop rectangle, so the metric reported ~0.64
-  median on the flat fixtures instead of the true silhouette IoU.
-  The reference now uses the foreground mask from background
-  detection (border-connected background removal); transparent
-  inputs are unchanged and SVG output is byte-identical. Median
-  fixture IoU is now 0.990, and `color_mae` (averaged over the
-  rendered/reference intersection) drops 11.03 -> 10.33 median.
-  Golden color fixtures now record `render_back_iou`.
-
-- Python CLI/stubs parity: `--preserve-framing` and the
-  `preserve_framing` type-stub entries were missing.
-
-- PyPI release: PyO3 `generate-import-lib` feature so Windows wheels build
-  without a local interpreter; npm tarball now includes the WASM files
-  (wasm-pack `pkg/.gitignore` removed after build).
+- Macumba Color `render_back_iou` for opaque inputs (white background): the reference silhouette was the source alpha, which covers the whole crop rectangle, so the metric reported ~0.64 median on the flat fixtures instead of the true silhouette IoU. The reference now uses the foreground mask from background detection (border-connected background removal); transparent inputs are unchanged and SVG output is byte-identical. Median fixture IoU is now 0.990, and `color_mae` (averaged over the rendered/reference intersection) drops 11.03 -> 10.33 median. Golden color fixtures now record `render_back_iou`.
+- Python CLI/stubs parity: `--preserve-framing` and the `preserve_framing` type-stub entries were missing.
+- PyPI release: PyO3 `generate-import-lib` feature so Windows wheels build without a local interpreter; npm tarball now includes the WASM files (wasm-pack `pkg/.gitignore` removed after build).
 
 ## [0.1.1] - 2026-12-27
 
 ### Added
 
-- `preserve_framing` option (CLI `--preserve-framing`, Python
-  `preserve_framing=True`, WASM `preserveFraming`): keep the original
-  image composition instead of the default icon normalization (bbox
-  crop + padding safe zone + re-centering), which deliberately
-  reframes element positions relative to the frame.
+- `preserve_framing` option (CLI `--preserve-framing`, Python `preserve_framing=True`, WASM `preserveFraming`): keep the original image composition instead of the default icon normalization (bbox crop + padding safe zone + re-centering), which deliberately reframes element positions relative to the frame.
 
 ### Fixed
 
-- Macumba Color: fill layers are now clipped to the traced foreground
-  silhouette (`clipPath`) and the fill tuck keeps a 2px guard band
-  inside the silhouette, so color can no longer peek outside the
-  black outline where the outline is thin or tracing smoothing makes
-  fill and outline boundaries wobble against each other.
-
-- WASM release build: wasm-opt now gets explicit feature flags
-  (bulk-memory, nontrapping-float-to-int, sign-ext, mutable-globals),
-  since `strip = true` removes the `target_features` section wasm-opt
-  would otherwise detect them from.
+- Macumba Color: fill layers are now clipped to the traced foreground silhouette (`clipPath`) and the fill tuck keeps a 2px guard band inside the silhouette, so color can no longer peek outside the black outline where the outline is thin or tracing smoothing makes fill and outline boundaries wobble against each other.
+- WASM release build: wasm-opt now gets explicit feature flags (bulk-memory, nontrapping-float-to-int, sign-ext, mutable-globals), since `strip = true` removes the `target_features` section wasm-opt would otherwise detect them from.
 
 ### Removed
 
-- Bundled flat color fixture graphics (no rights to them); Color is
-  gated by synthetic in-code tests until the author's own color
-  fixtures land. Mono-24 fixtures are the author's own.
+- Bundled flat color fixture graphics (no rights to them); Color is gated by synthetic in-code tests until the author's own color fixtures land. Mono-24 fixtures are the author's own.
 
 ## [0.1.0] - 2026-12-27
 
 ### Added
 
-- WASM stage: full `convertMono`/`convertColor` API with partial
-  camelCase configs and TypeScript types (`MonoConfig`, `ColorConfig`,
-  `Report`, `MacumbaOutput`) in the npm `macumba` package (WASM + types
-  only, no binaries), plus an Astro demo component and dav.one
-  `projects` page entry under `web/` (dav.one/macumba/).
-- CLI stage: real parallel `--jobs` (order-preserving, `--fail-fast`,
-  `--quiet`, duplicate-output rejection, argument validation, exit
-  codes 0/1/2) with integration tests.
-- Python stage: `macumba-svg` wheel via maturin/PyO3 with
-  `convert_mono`/`convert_color` plus encoded-bytes variants (Rust
-  decoding, no Pillow dependency, GIL released), full CLI parity with
-  the Rust binary, type stubs and Python tests.
-
-- Macumba Color Rust port (outline separation, deterministic weighted
-  k-means palette, small-region merging, fills tucked under the
-  outline, Mono-core tracing) against the Python v0.1.0 reference,
-  gated by synthetic in-code tests.
-- Fair-anchor least squares now uses Householder QR instead of normal
-  equations (closer to NumPy's SVD; improves Mono/Color parity).
-
-- Macumba Mono full Rust port (optimal-path DP, continuity, fair-curve,
-  semantic detail protection, compact serializer), byte-identical to the
-  Python v2.4.0 reference on the golden mono-24 fixture set (24/24 SVG).
+- WASM stage: full `convertMono`/`convertColor` API with partial camelCase configs and TypeScript types (`MonoConfig`, `ColorConfig`, `Report`, `MacumbaOutput`) in the npm `macumba` package (WASM + types only, no binaries), plus an Astro demo component and dav.one `projects` page entry under `web/` (dav.one/macumba/).
+- CLI stage: real parallel `--jobs` (order-preserving, `--fail-fast`, `--quiet`, duplicate-output rejection, argument validation, exit codes 0/1/2) with integration tests.
+- Python stage: `macumba-svg` wheel via maturin/PyO3 with `convert_mono`/`convert_color` plus encoded-bytes variants (Rust decoding, no Pillow dependency, GIL released), full CLI parity with the Rust binary, type stubs and Python tests.
+- Macumba Color Rust port (outline separation, deterministic weighted k-means palette, small-region merging, fills tucked under the outline, Mono-core tracing) against the Python v0.1.0 reference, gated by synthetic in-code tests.
+- Fair-anchor least squares now uses Householder QR instead of normal equations (closer to NumPy's SVD; improves Mono/Color parity).
+- Macumba Mono full Rust port (optimal-path DP, continuity, fair-curve, semantic detail protection, compact serializer), byte-identical to the Python v2.4.0 reference on the golden mono-24 fixture set (24/24 SVG).
 - Golden mono-24 fixtures with expected SVG/metrics and a parity test.
-
-- Monorepo scaffold: `macumba-core`, `macumba` CLI, Python bindings
-  (PyPI distribution `macumba-svg`), WebAssembly bindings (npm `macumba`).
-- Macumba Mono core basics in Rust: alpha compositing, Otsu threshold,
-  component/hole cleanup, pixel-boundary tracing, Douglas-Peucker
-  simplification, cubic smoothing, canvas/padding normalization,
-  `currentColor` + `evenodd` SVG, quality report.
-- CLI skeleton with `mono`/`color` subcommands, batch walking,
-  `--recursive`, `--jobs`, `--report` JSON and `--preview` HTML.
+- Monorepo scaffold: `macumba-core`, `macumba` CLI, Python bindings (PyPI distribution `macumba-svg`), WebAssembly bindings (npm `macumba`).
+- Macumba Mono core basics in Rust: alpha compositing, Otsu threshold, component/hole cleanup, pixel-boundary tracing, Douglas-Peucker simplification, cubic smoothing, canvas/padding normalization, `currentColor` + `evenodd` SVG, quality report.
+- CLI skeleton with `mono`/`color` subcommands, batch walking, `--recursive`, `--jobs`, `--report` JSON and `--preview` HTML.
 - CI and release workflows (release is manual/tag-triggered only).
