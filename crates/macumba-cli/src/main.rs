@@ -30,6 +30,9 @@ OPTIONS:
         --epsilon <f>        Simplify epsilon, mono (default: 1.0)
         --threshold <n>      Fixed threshold 0-255, mono (default: Otsu)
         --max-colors <n>     Palette size, color (default: 14)
+        --min-region-area <n>
+                             Merge color regions smaller than n px,
+                             color (default: 40)
         --no-smooth          Straight-line paths instead of cubic smoothing
         --preserve-framing   Keep original composition; no bbox crop/safe zone
         --duotone            Duotone mono: tinted fill + solid contour layers
@@ -163,6 +166,11 @@ fn parse_args(argv: &[String]) -> Result<Option<Args>, String> {
                 args.color.max_colors = next(&mut i, a)?
                     .parse()
                     .map_err(|_| "--max-colors must be a number")?
+            }
+            "--min-region-area" => {
+                args.color.min_region_area = next(&mut i, a)?
+                    .parse()
+                    .map_err(|_| "--min-region-area must be a number")?
             }
             flag if flag.starts_with('-') => return Err(format!("unknown flag: {flag}")),
             path => args.inputs.push(path.into()),

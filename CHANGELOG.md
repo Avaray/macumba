@@ -8,6 +8,15 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- CLI `--min-region-area <n>` (Rust and Python CLIs, color engine):
+  exposes the existing core/Python/WASM `min_region_area` region-merge
+  threshold (default 40, unchanged). Tuning on the author's 60 flat
+  fixtures after semantic detail protection: 100 saves ~2.7% total
+  size with no visible detail loss, 200 saves ~5.0% but eats texture
+  detail (windmill lattice, gingham lid, jam seeds), and raising
+  `optimal_path_penalty` (1.6/2.2/3.0) cuts commands but not bytes,
+  so defaults stay as they are.
+
 - Macumba Color semantic detail protection (default on, toggleable):
   a bimodal outline layer (near-black contour + dark-grey fills) is
   split so dark fills become fill layers and black pupils/details

@@ -89,6 +89,7 @@ def test_cli_color_and_errors(tmp_path):
     # Dawid's own mono fixture doubles as a color CLI smoke input until
     # his own color fixtures land.
     src = FIXTURES / "mono-24" / "input" / "batch6_20261226-205430-8861_00004.png"
-    assert main(["color", str(src), "-o", str(tmp_path), "-q"]) == 0
+    assert main(["color", str(src), "-o", str(tmp_path),
+                 "--min-region-area", "200", "-q"]) == 0
     assert (tmp_path / f"{src.stem}.svg").exists()
     assert main(["mono", str(tmp_path / "missing.png"), "-q"]) == 1

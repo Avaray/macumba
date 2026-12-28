@@ -55,6 +55,9 @@ def build_parser() -> argparse.ArgumentParser:
                        help="fixed threshold 0-255, mono (default: Otsu)")
         p.add_argument("--max-colors", type=int, default=14,
                        help="palette size, color (default: 14)")
+        p.add_argument("--min-region-area", type=int, default=40,
+                       help="merge color regions smaller than n px, "
+                            "color (default: 40)")
         p.add_argument("--no-smooth", action="store_true",
                        help="straight-line paths instead of cubic smoothing")
         p.add_argument("--preserve-framing", action="store_true",
@@ -109,6 +112,7 @@ def convert_file(path: Path, args: argparse.Namespace) -> dict:
             out = convert_color_bytes(
                 data,
                 max_colors=args.max_colors,
+                min_region_area=args.min_region_area,
                 canvas=args.canvas,
                 padding=args.padding,
                 preserve_framing=args.preserve_framing,
@@ -135,6 +139,8 @@ def main(argv: list[str] | None = None) -> int:
         parser.error("--epsilon must be non-negative")
     if args.max_colors <= 0:
         parser.error("--max-colors must be positive")
+    if args.min_region_area < 0:
+        parser.error("--min-region-area must be non-negative")
     if args.threshold is not None and not 0 <= args.threshold <= 255:
         parser.error("--threshold must be 0-255")
     if args.jobs < 0:

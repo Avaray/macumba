@@ -125,6 +125,8 @@ fn recursive_and_color() {
         "-r",
         "-o",
         out_dir.to_str().unwrap(),
+        "--min-region-area",
+        "200",
         "--quiet",
     ]);
     assert!(
@@ -133,6 +135,12 @@ fn recursive_and_color() {
         String::from_utf8_lossy(&out.stderr)
     );
     assert!(out_dir.join("flat.svg").exists());
+    assert_eq!(
+        run(&["color", "x.png", "--min-region-area", "abc"])
+            .status
+            .code(),
+        Some(2)
+    );
     let _ = std::fs::remove_dir_all(&dir);
 }
 
