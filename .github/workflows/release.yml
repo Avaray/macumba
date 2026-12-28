@@ -212,7 +212,7 @@ jobs:
       - uses: PyO3/maturin-action@v1
         with:
           command: sdist
-          args: --locked
+          args: ""
       - uses: actions/upload-artifact@v7
         with:
           name: wheels-sdist
