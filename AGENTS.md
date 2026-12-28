@@ -39,4 +39,24 @@ Rules for working on Macumba, modeled on the ime project practices.
 ## Publication
 
 - Nothing is published, reserved or made public without Dawid's explicit
-  signal. Release workflow is tag/manual triggered only.
+  signal. A version bump is that signal: never bump the version
+  casually.
+- Bump = release, no manual git tags. Pushing a new version in
+  `Cargo.toml` to main triggers `.github/workflows/release.yml`, which
+  checks every channel (GitHub Release, crates.io `macumba-core` and
+  `macumba`, PyPI `macumba-svg`, npm `macumba`) for that exact version
+  and publishes only where it is missing. Ordinary pushes, workflow
+  edits and reruns after a partial failure therefore never publish
+  twice. The workflow creates the GitHub Release and its `vX.Y.Z` tag.
+- A release commit bumps the version everywhere at once (workspace
+  `Cargo.toml` including the `macumba-core` dependency, `Cargo.lock`,
+  `pyproject.toml`, `crates/macumba-wasm/package.json`) and moves the
+  CHANGELOG Unreleased entries into a dated `[X.Y.Z]` section; the
+  workflow refuses to release on a version mismatch or a missing
+  changelog section.
+- `workflow_dispatch` on the Release workflow is the manual recovery
+  button: same idempotent check, publishes only what is still missing.
+- Trusted publishing everywhere (crates.io, PyPI, npm); no registry
+  tokens in secrets. macOS binaries and wheels are temporarily
+  disabled in the workflow (runner capacity), entries commented out
+  for easy restore.

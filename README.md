@@ -63,6 +63,17 @@ semantic detail protection for dark fills and pupils, fills tucked
 under the outline) is gated by golden fixtures from the author's own
 flat graphics. CLI, Python and WASM bindings share the core.
 
+## Releasing
+
+Bump = release, no manual git tags. Pushing a new version in
+`Cargo.toml` to `main` runs the Release workflow, which checks
+GitHub Releases, crates.io, PyPI and npm for that exact version and
+publishes only where it is still missing (trusted publishing, raw
+binaries on the GitHub Release, tag `vX.Y.Z` created by the
+workflow). A release commit bumps the version in `Cargo.toml`,
+`Cargo.lock`, `pyproject.toml` and `crates/macumba-wasm/package.json`
+and dates the matching `CHANGELOG.md` section.
+
 ## License
 
 MIT
