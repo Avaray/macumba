@@ -58,7 +58,7 @@ jobs:
             target: aarch64-unknown-linux-gnu
           - os: macos-latest
             target: aarch64-apple-darwin
-          - os: macos-15-intel
+          - os: macos-latest
             target: x86_64-apple-darwin
           - os: windows-latest
             target: x86_64-pc-windows-msvc
@@ -137,26 +137,12 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           key: crates
-      # 0.1.0 is published manually with a token (trusted publishing
-      # needs existing crates), so skip when this version already exists.
-      - name: Check crates.io for this version
-        id: exists
-        run: |
-          version=$(grep -m1 '^version' Cargo.toml | sed 's/.*"\(.*\)"/\1/')
-          ua="macumba-release (https://github.com/Avaray/macumba)"
-          core=$(curl -s -o /dev/null -w '%{http_code}' -H "User-Agent: $ua" "https://crates.io/api/v1/crates/macumba-core/$version")
-          cli=$(curl -s -o /dev/null -w '%{http_code}' -H "User-Agent: $ua" "https://crates.io/api/v1/crates/macumba/$version")
-          echo "macumba-core $version: HTTP $core, macumba $version: HTTP $cli"
-          if [ "$core" = 200 ] && [ "$cli" = 200 ]; then
-            echo "skip=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "skip=false" >> "$GITHUB_OUTPUT"
-          fi
+      # Trusted publishing (from the second release on). For the first
+      # release this step fails until the crates exist; publish 0.1.0
+      # manually with a token, then configure trusted publishers.
       - uses: rust-lang/crates-io-auth-action@v1
-        if: steps.exists.outputs.skip != 'true'
         id: auth
       - name: Publish macumba-core, then macumba
-        if: steps.exists.outputs.skip != 'true'
         env:
           CARGO_REGISTRY_TOKEN: ${{ steps.auth.outputs.token }}
         run: |
@@ -182,8 +168,8 @@ jobs:
             target: aarch64
           - os: macos-latest
             target: aarch64
-          - os: macos-15-intel
-            target: x86_64
+          - os: macos-latest
+            target: x86_64-apple-darwin
           - os: windows-latest
             target: x64
     runs-on: ${{ matrix.os }}
@@ -259,18 +245,6 @@ jobs:
           node-version: 24
           registry-url: https://registry.npmjs.org
       - run: npm install -g npm@latest
-      # 0.1.0 is published manually (trusted publishing needs an
-      # existing package), so skip when this version already exists.
-      - name: Check npm for this version
-        id: exists
-        run: |
-          version=$(node -p "require('./package.json').version")
-          if npm view "macumba@$version" version >/dev/null 2>&1; then
-            echo "macumba@$version already on npm, skipping publish"
-            echo "skip=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "skip=false" >> "$GITHUB_OUTPUT"
-          fi
       - name: Install wasm-pack
         run: curl https://rustwasm.github.io/wasm-pack/installer/init.sh -sSf | sh
       - run: npm run build
@@ -279,4 +253,3 @@ jobs:
       # a trusted publisher configured (owner Avaray, repo macumba,
       # workflow release.yml, environment npm).
       - run: npm publish --access public --provenance
-        if: steps.exists.outputs.skip != 'true'
