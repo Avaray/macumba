@@ -22,6 +22,9 @@ def convert_mono(
     fair_curve: bool = ...,
     semantic_detail_protection: bool = ...,
     compact_path: bool = ...,
+    preserve_framing: bool = ...,
+    duotone: bool = ...,
+    duotone_opacity: float = ...,
 ) -> MacumbaOutput: ...
 def convert_color(
     rgba: bytes,
@@ -34,6 +37,7 @@ def convert_color(
     outline_detection: bool = ...,
     min_region_area: int = ...,
     tuck_pixels: int = ...,
+    preserve_framing: bool = ...,
 ) -> MacumbaOutput: ...
 def convert_mono_bytes(
     data: bytes,
@@ -49,6 +53,9 @@ def convert_mono_bytes(
     fair_curve: bool = ...,
     semantic_detail_protection: bool = ...,
     compact_path: bool = ...,
+    preserve_framing: bool = ...,
+    duotone: bool = ...,
+    duotone_opacity: float = ...,
 ) -> MacumbaOutput: ...
 def convert_color_bytes(
     data: bytes,
@@ -59,4 +66,5 @@ def convert_color_bytes(
     outline_detection: bool = ...,
     min_region_area: int = ...,
     tuck_pixels: int = ...,
+    preserve_framing: bool = ...,
 ) -> MacumbaOutput: ...

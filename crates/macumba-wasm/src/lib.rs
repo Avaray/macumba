@@ -11,6 +11,8 @@ export interface MonoConfig {
   canvasSize?: number;
   paddingRatio?: number;
   preserveFraming?: boolean;
+  duotone?: boolean;
+  duotoneOpacity?: number;
   threshold?: number | null;
   minComponentArea?: number;
   minHoleArea?: number;

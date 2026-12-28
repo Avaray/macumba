@@ -65,6 +65,18 @@ pub struct MonoConfig {
     /// so element positions match the source. Default `false`: icon
     /// normalization (bbox crop + `padding_ratio` safe zone).
     pub preserve_framing: bool,
+    /// Opt-in duotone output: the traced geometry is emitted twice, as a
+    /// low-opacity fill layer under a solid `currentColor` contour
+    /// (stroke) layer, so one drawing works in filled, outline and
+    /// duotone variants. Layers carry `class`/`data-layer` attributes
+    /// (`macumba-duotone-fill`/`fill`, `macumba-duotone-contour`/
+    /// `contour`) for CSS styling; the contour stroke width scales
+    /// with the canvas (`canvas_size / 32`). Default `false`: the
+    /// classic single-path Mono output, byte-identical to before.
+    pub duotone: bool,
+    /// Fill-layer opacity for duotone output, in `[0.15, 0.30]`
+    /// (validated only when `duotone` is on). Default `0.2`.
+    pub duotone_opacity: f64,
     /// `None` = Otsu auto threshold.
     pub threshold: Option<u8>,
     pub min_component_area: u32,
@@ -112,6 +124,8 @@ impl Default for MonoConfig {
             canvas_size: 512,
             padding_ratio: 0.0625,
             preserve_framing: false,
+            duotone: false,
+            duotone_opacity: 0.2,
             threshold: None,
             min_component_area: 12,
             min_hole_area: 12,
@@ -331,6 +345,12 @@ fn round_to(value: f64, decimals: i32) -> f64 {
     (value * factor).round_ties_even() / factor
 }
 
+/// Compact decimal for SVG attributes: `0.2`, `0.25`, `16`, `3.125`.
+fn format_number(value: f64) -> String {
+    let text = format!("{value:.4}");
+    text.trim_end_matches('0').trim_end_matches('.').to_string()
+}
+
 /// Framing transform: returns (origin_x, origin_y, scale, offset_x,
 /// offset_y) mapping source pixels to canvas coordinates as
 /// `(x - origin_x) * scale + offset_x`. Default icon normalization
@@ -390,6 +410,11 @@ pub fn convert_mono(image: &Image<'_>, config: &MonoConfig) -> Result<Output, Er
     }
     if !(0.0..0.5).contains(&config.padding_ratio) {
         return Err(Error::InvalidConfig("padding_ratio must be in [0, 0.5)"));
+    }
+    if config.duotone && !(0.15..=0.30).contains(&config.duotone_opacity) {
+        return Err(Error::InvalidConfig(
+            "duotone_opacity must be in [0.15, 0.30]",
+        ));
     }
     if !(0.0 < config.corner_angle && config.corner_angle < 180.0) {
         return Err(Error::InvalidConfig(
@@ -547,11 +572,29 @@ pub fn convert_mono(image: &Image<'_>, config: &MonoConfig) -> Result<Output, Er
         }
     }
     let path = path_parts.concat();
-    let svg = format!(
-        "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 {c} {c}\" \
-         fill=\"currentColor\" fill-rule=\"evenodd\"><path d=\"{path}\"/></svg>\n",
-        c = config.canvas_size
-    );
+    let svg = if config.duotone {
+        // Same geometry twice: tinted fill under a solid contour, so
+        // the fill stays visible (a solid silhouette layer would hide
+        // it). Both layers keep `currentColor` for Tailwind styling.
+        format!(
+            "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 {c} {c}\" \
+             fill=\"currentColor\" fill-rule=\"evenodd\">\
+             <path class=\"macumba-duotone-fill\" data-layer=\"fill\" \
+             fill-opacity=\"{opacity}\" d=\"{path}\"/>\
+             <path class=\"macumba-duotone-contour\" data-layer=\"contour\" \
+             fill=\"none\" stroke=\"currentColor\" stroke-width=\"{stroke}\" \
+             stroke-linejoin=\"round\" d=\"{path}\"/></svg>\n",
+            c = config.canvas_size,
+            opacity = format_number(config.duotone_opacity),
+            stroke = format_number(config.canvas_size as f64 / 32.0),
+        )
+    } else {
+        format!(
+            "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 {c} {c}\" \
+             fill=\"currentColor\" fill-rule=\"evenodd\"><path d=\"{path}\"/></svg>\n",
+            c = config.canvas_size
+        )
+    };
     let thickness = if config.semantic_detail_protection {
         port_c::thickness_stats(&mask, w, h)
     } else {
@@ -571,7 +614,7 @@ pub fn convert_mono(image: &Image<'_>, config: &MonoConfig) -> Result<Output, Er
         removed_components: cleanup.removed_component_count,
         removed_holes: cleanup.filled_hole_count,
         loops: loops.len(),
-        commands: segment_count + loops.len() * 2,
+        commands: (segment_count + loops.len() * 2) * if config.duotone { 2 } else { 1 },
         svg_bytes: svg.len(),
         colors: 1,
         regions: cleanup.component_count,
@@ -592,7 +635,7 @@ pub fn convert_mono(image: &Image<'_>, config: &MonoConfig) -> Result<Output, Er
         palette: Vec::new(),
         outline_color: None,
         outline_ratio: 0.0,
-        layer_count: 1,
+        layer_count: if config.duotone { 2 } else { 1 },
         color_mae: 0.0,
     };
     Ok(Output { svg, report })
@@ -817,6 +860,126 @@ mod tests {
             ),
             Err(Error::EmptyForeground)
         );
+    }
+
+    fn square_image() -> Vec<u8> {
+        image_from_mask(64, 64, |x, y| {
+            (16..48).contains(&x) && (16..48).contains(&y)
+        })
+    }
+
+    #[test]
+    fn duotone_off_is_byte_identical_to_default() {
+        let rgba = square_image();
+        let image = Image {
+            width: 64,
+            height: 64,
+            rgba: &rgba,
+        };
+        let default = convert_mono(&image, &MonoConfig::default()).unwrap();
+        // Explicitly off (opacity is ignored while off) must not change
+        // a single byte: the golden mono-24 parity gate relies on it.
+        let off = convert_mono(
+            &image,
+            &MonoConfig {
+                duotone: false,
+                duotone_opacity: 0.9,
+                ..MonoConfig::default()
+            },
+        )
+        .unwrap();
+        assert_eq!(off.svg, default.svg);
+        assert_eq!(off.report.layer_count, 1);
+        assert!(!MonoConfig::default().duotone);
+        assert_eq!(MonoConfig::default().duotone_opacity, 0.2);
+    }
+
+    #[test]
+    fn duotone_emits_fill_and_contour_layers() {
+        let rgba = square_image();
+        let image = Image {
+            width: 64,
+            height: 64,
+            rgba: &rgba,
+        };
+        let plain = convert_mono(&image, &MonoConfig::default()).unwrap();
+        let out = convert_mono(
+            &image,
+            &MonoConfig {
+                duotone: true,
+                ..MonoConfig::default()
+            },
+        )
+        .unwrap();
+        assert_eq!(out.svg.matches("<path ").count(), 2, "{}", out.svg);
+        assert!(out
+            .svg
+            .contains("class=\"macumba-duotone-fill\" data-layer=\"fill\" fill-opacity=\"0.2\""));
+        assert!(out.svg.contains(
+            "class=\"macumba-duotone-contour\" data-layer=\"contour\" fill=\"none\" \
+             stroke=\"currentColor\" stroke-width=\"16\""
+        ));
+        // Both layers reuse the exact mono geometry.
+        let plain_d = plain
+            .svg
+            .split("d=\"")
+            .nth(1)
+            .unwrap()
+            .split('"')
+            .next()
+            .unwrap();
+        let layer_ds: Vec<&str> = out
+            .svg
+            .split("d=\"")
+            .skip(1)
+            .map(|rest| rest.split('"').next().unwrap())
+            .collect();
+        assert_eq!(layer_ds, vec![plain_d, plain_d]);
+        assert_eq!(out.report.layer_count, 2);
+        assert_eq!(out.report.commands, plain.report.commands * 2);
+        assert_eq!(out.report.svg_bytes, out.svg.len());
+    }
+
+    #[test]
+    fn duotone_opacity_is_configurable_and_validated() {
+        let rgba = square_image();
+        let image = Image {
+            width: 64,
+            height: 64,
+            rgba: &rgba,
+        };
+        for opacity in [0.15, 0.25, 0.30] {
+            let out = convert_mono(
+                &image,
+                &MonoConfig {
+                    duotone: true,
+                    duotone_opacity: opacity,
+                    ..MonoConfig::default()
+                },
+            )
+            .unwrap();
+            assert!(
+                out.svg.contains(&format!("fill-opacity=\"{opacity}\"")),
+                "{}",
+                out.svg
+            );
+        }
+        for opacity in [0.0, 0.14, 0.31, 1.0, f64::NAN] {
+            assert_eq!(
+                convert_mono(
+                    &image,
+                    &MonoConfig {
+                        duotone: true,
+                        duotone_opacity: opacity,
+                        ..MonoConfig::default()
+                    },
+                ),
+                Err(Error::InvalidConfig(
+                    "duotone_opacity must be in [0.15, 0.30]"
+                )),
+                "opacity {opacity}"
+            );
+        }
     }
 
     #[test]

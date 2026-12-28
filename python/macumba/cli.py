@@ -57,6 +57,13 @@ def build_parser() -> argparse.ArgumentParser:
                        help="palette size, color (default: 14)")
         p.add_argument("--no-smooth", action="store_true",
                        help="straight-line paths instead of cubic smoothing")
+        p.add_argument("--preserve-framing", action="store_true",
+                       help="keep original composition; no bbox crop/safe zone")
+        p.add_argument("--duotone", action="store_true",
+                       help="duotone mono: tinted fill + solid contour layers")
+        p.add_argument("--duotone-opacity", type=float, default=None,
+                       help="duotone fill opacity 0.15-0.30 (default: 0.2, "
+                            "implies --duotone)")
         p.add_argument("--fail-fast", action="store_true",
                        help="stop after the first conversion error")
         p.add_argument("-q", "--quiet", action="store_true",
@@ -92,6 +99,11 @@ def convert_file(path: Path, args: argparse.Namespace) -> dict:
                 padding=args.padding,
                 threshold=args.threshold,
                 smooth=not args.no_smooth,
+                preserve_framing=args.preserve_framing,
+                duotone=args.duotone or args.duotone_opacity is not None,
+                duotone_opacity=(
+                    0.2 if args.duotone_opacity is None else args.duotone_opacity
+                ),
             )
         else:
             out = convert_color_bytes(
@@ -99,6 +111,7 @@ def convert_file(path: Path, args: argparse.Namespace) -> dict:
                 max_colors=args.max_colors,
                 canvas=args.canvas,
                 padding=args.padding,
+                preserve_framing=args.preserve_framing,
             )
         out_dir = args.output_dir or path.parent
         out_dir.mkdir(parents=True, exist_ok=True)
@@ -126,6 +139,8 @@ def main(argv: list[str] | None = None) -> int:
         parser.error("--threshold must be 0-255")
     if args.jobs < 0:
         parser.error("--jobs must be non-negative")
+    if args.duotone_opacity is not None and not 0.15 <= args.duotone_opacity <= 0.30:
+        parser.error("--duotone-opacity must be in [0.15, 0.30]")
 
     files = collect(args.inputs, args.recursive)
     if not files:

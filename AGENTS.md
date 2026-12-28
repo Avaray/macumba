@@ -10,8 +10,11 @@ Rules for working on Macumba, modeled on the ime project practices.
 - One Rust core (`crates/macumba-core`, no IO) backs the CLI, the Python
   module and the WASM package. Never fork engine logic into a binding.
 - Engines: Macumba Mono (black-and-white) and Macumba Color (flat).
-- Mono output is always one path, `fill="currentColor"`,
-  `fill-rule="evenodd"`, square viewBox, normalized padding.
+- Mono output is one path by default, `fill="currentColor"`,
+  `fill-rule="evenodd"`, square viewBox, normalized padding. The
+  opt-in duotone mode is the one exception: the same geometry as a
+  low-opacity fill layer plus a solid contour layer, still
+  `currentColor`; default output stays byte-identical.
 
 ## Conventions
 

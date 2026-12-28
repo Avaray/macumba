@@ -6,7 +6,23 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- Duotone Mono mode (opt-in, default off; core `duotone` /
+  `duotone_opacity`, CLI `--duotone` / `--duotone-opacity`, Python
+  `duotone=True` / `duotone_opacity=`, WASM `duotone` /
+  `duotoneOpacity`): the traced geometry is emitted as two
+  `currentColor` layers — a fill at configurable opacity (0.15-0.30,
+  default 0.2) under a solid contour stroke (`canvas_size / 32`
+  wide) — tagged `class`/`data-layer` (`fill`, `contour`) for CSS
+  styling, so one drawing works in filled, outline and duotone
+  variants. With duotone off, Mono output is byte-identical to
+  before (mono-24 parity unchanged).
+
 ### Fixed
+
+- Python CLI/stubs parity: `--preserve-framing` and the
+  `preserve_framing` type-stub entries were missing.
 
 - PyPI release: PyO3 `generate-import-lib` feature so Windows wheels build
   without a local interpreter; npm tarball now includes the WASM files

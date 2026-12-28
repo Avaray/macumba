@@ -28,6 +28,27 @@ def test_convert_mono_synthetic():
     assert out["report"]["engine"] == "mono"
 
 
+def test_convert_mono_duotone():
+    px = bytearray()
+    for y in range(64):
+        for x in range(64):
+            px += bytes((0, 0, 0, 255)) if 16 <= x < 48 and 16 <= y < 48 else bytes((255, 255, 255, 255))
+    plain = macumba.convert_mono(bytes(px), 64, 64)
+    assert plain["svg"].count("<path ") == 1
+    out = macumba.convert_mono(bytes(px), 64, 64, duotone=True, duotone_opacity=0.25)
+    assert out["svg"].count("<path ") == 2
+    assert 'data-layer="fill"' in out["svg"]
+    assert 'fill-opacity="0.25"' in out["svg"]
+    assert 'data-layer="contour"' in out["svg"]
+    assert out["report"]["layer_count"] == 2
+    try:
+        macumba.convert_mono(bytes(px), 64, 64, duotone=True, duotone_opacity=0.5)
+    except ValueError:
+        pass
+    else:
+        raise AssertionError("expected ValueError for duotone_opacity=0.5")
+
+
 def test_convert_color_synthetic():
     px = bytearray()
     for y in range(64):
