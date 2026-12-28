@@ -1,53 +1,123 @@
 name: Release
 
-# Tag or manual only. Nothing here runs on push to main.
-# First-ever publishes: crates.io and npm cannot use trusted publishing
-# for a package that does not exist yet, so 0.1.0 goes out with a token /
-# manual publish; trusted publishing is configured right after and used
-# from 0.1.1 on. PyPI supports a pending trusted publisher for 0.1.0.
+# Bump = release. No manual git tags: pushing a new version in
+# Cargo.toml to main publishes everywhere. The check job asks every
+# channel (GitHub Release, crates.io x2, PyPI, npm) whether this exact
+# version already exists there and only the missing channels run, so
+# ordinary pushes, workflow edits and reruns after a partial failure
+# never publish anything twice. The GitHub Release (and its vX.Y.Z
+# tag) is created by this workflow.
+#
+# The workflow file itself is in paths so that committing a workflow
+# change re-checks the current version: that is how 0.2.1, bumped
+# before this trigger existed, gets released.
+#
+# workflow_dispatch is the manual recovery button: same idempotent
+# check, publishes only what is still missing.
 on:
   push:
-    tags: ["v*"]
+    branches: [main]
+    paths:
+      - Cargo.toml
+      - .github/workflows/release.yml
   workflow_dispatch:
-    inputs:
-      publish_crates:
-        description: "Publish to crates.io"
-        type: boolean
-        default: false
-      publish_pypi:
-        description: "Publish to PyPI"
-        type: boolean
-        default: false
-      publish_npm:
-        description: "Publish to npm"
-        type: boolean
-        default: false
 
 permissions:
   contents: read
 
 concurrency:
-  group: release-${{ github.ref }}
+  group: release
   cancel-in-progress: false
 
 jobs:
-  verify:
-    name: Verify tag matches version
+  check:
+    name: Check what is unpublished
     runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.check.outputs.version }}
+      github: ${{ steps.check.outputs.github }}
+      crates_core: ${{ steps.check.outputs.crates_core }}
+      crates_cli: ${{ steps.check.outputs.crates_cli }}
+      pypi: ${{ steps.check.outputs.pypi }}
+      npm: ${{ steps.check.outputs.npm }}
     steps:
       - uses: actions/checkout@v7
-      - name: Check version
+      - name: Version consistency and channel state
+        id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
+          set -euo pipefail
           version=$(grep -m1 '^version' Cargo.toml | sed 's/.*"\(.*\)"/\1/')
-          echo "workspace version: $version"
-          if [[ "$GITHUB_REF" == refs/tags/v* && "$GITHUB_REF" != "refs/tags/v$version" ]]; then
-            echo "tag $GITHUB_REF does not match version $version" >&2
+          py_version=$(grep -m1 '^version' pyproject.toml | sed 's/.*"\(.*\)"/\1/')
+          npm_version=$(grep -m1 '"version"' crates/macumba-wasm/package.json | sed 's/.*"version": *"\([^"]*\)".*/\1/')
+          core_dep=$(grep -m1 '^macumba-core' Cargo.toml | sed 's/.*version = "\([^"]*\)".*/\1/')
+          echo "Cargo.toml: $version, pyproject.toml: $py_version, package.json: $npm_version, macumba-core dep: $core_dep"
+          if [ "$version" != "$py_version" ] || [ "$version" != "$npm_version" ] || [ "$version" != "$core_dep" ]; then
+            echo "version mismatch across packages, refusing to release" >&2
             exit 1
+          fi
+
+          # true = already published there. Anything but 200/404 is a
+          # hard failure: never guess, a wrong guess double-publishes.
+          exists() {
+            code=$(curl -sS -o /dev/null -w '%{http_code}' \
+              -A 'macumba-release-workflow (https://github.com/Avaray/macumba)' "$1")
+            case "$code" in
+              200) echo true ;;
+              404) echo false ;;
+              *) echo "unexpected HTTP $code for $1" >&2; exit 1 ;;
+            esac
+          }
+
+          gh_code=$(curl -sS -o /dev/null -w '%{http_code}' \
+            -H "Authorization: Bearer $GH_TOKEN" \
+            -H 'Accept: application/vnd.github+json' \
+            "https://api.github.com/repos/$GITHUB_REPOSITORY/releases/tags/v$version")
+          case "$gh_code" in
+            200) github_exists=true ;;
+            404) github_exists=false ;;
+            *) echo "unexpected HTTP $gh_code from GitHub API" >&2; exit 1 ;;
+          esac
+          core_exists=$(exists "https://crates.io/api/v1/crates/macumba-core/$version")
+          cli_exists=$(exists "https://crates.io/api/v1/crates/macumba/$version")
+          pypi_exists=$(exists "https://pypi.org/pypi/macumba-svg/$version/json")
+          npm_exists=$(exists "https://registry.npmjs.org/macumba/$version")
+
+          # Outputs say what still NEEDS publishing.
+          {
+            echo "version=$version"
+            [ "$github_exists" = false ] && echo "github=true" || echo "github=false"
+            [ "$core_exists" = false ] && echo "crates_core=true" || echo "crates_core=false"
+            [ "$cli_exists" = false ] && echo "crates_cli=true" || echo "crates_cli=false"
+            [ "$pypi_exists" = false ] && echo "pypi=true" || echo "pypi=false"
+            [ "$npm_exists" = false ] && echo "npm=true" || echo "npm=false"
+          } >> "$GITHUB_OUTPUT"
+
+          {
+            echo "### Macumba $version"
+            echo "| channel | state |"
+            echo "|---|---|"
+            echo "| GitHub Release | $([ "$github_exists" = true ] && echo published || echo '**to publish**') |"
+            echo "| crates.io macumba-core | $([ "$core_exists" = true ] && echo published || echo '**to publish**') |"
+            echo "| crates.io macumba | $([ "$cli_exists" = true ] && echo published || echo '**to publish**') |"
+            echo "| PyPI macumba-svg | $([ "$pypi_exists" = true ] && echo published || echo '**to publish**') |"
+            echo "| npm macumba | $([ "$npm_exists" = true ] && echo published || echo '**to publish**') |"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+          if [ "$github_exists$core_exists$cli_exists$pypi_exists$npm_exists" != "truetruetruetruetrue" ]; then
+            if ! grep -q "^## \[$version\]" CHANGELOG.md; then
+              echo "CHANGELOG.md has no [$version] section, refusing to release" >&2
+              exit 1
+            fi
+          else
+            echo "$version is published everywhere, nothing to do."
           fi
 
   binaries:
     name: Binary ${{ matrix.target }}
-    needs: verify
+    needs: check
+    if: needs.check.outputs.github == 'true'
     strategy:
       fail-fast: false
       matrix:
@@ -94,8 +164,8 @@ jobs:
 
   github-release:
     name: GitHub Release
-    needs: binaries
-    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [check, binaries]
+    if: needs.check.outputs.github == 'true'
     runs-on: ubuntu-latest
     environment: github-release
     permissions:
@@ -110,34 +180,36 @@ jobs:
       - name: Release notes from CHANGELOG
         env:
           GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.check.outputs.version }}
         run: |
-          version="${GITHUB_REF_NAME#v}"
           {
             echo "## What's Changed"
             echo
-            awk -v v="$version" '
+            awk -v v="$VERSION" '
               index($0, "## [" v "]") == 1 {flag=1; next}
               /^## \[/ {flag=0}
               flag' CHANGELOG.md
           } > notes.md
-          prev=$(gh api "repos/$GITHUB_REPOSITORY/tags?per_page=100" --jq '.[].name' | grep -vx "$GITHUB_REF_NAME" | head -1 || true)
+          prev=$(gh api "repos/$GITHUB_REPOSITORY/tags?per_page=100" --jq '.[].name' | grep -vx "v$VERSION" | head -1 || true)
           if [ -n "$prev" ]; then
             {
               echo "---"
               echo
-              echo "**Full Changelog**: https://github.com/$GITHUB_REPOSITORY/compare/$prev...$GITHUB_REF_NAME"
+              echo "**Full Changelog**: https://github.com/$GITHUB_REPOSITORY/compare/$prev...v$VERSION"
             } >> notes.md
           fi
           cat notes.md
+      # Creates the vX.Y.Z tag on this commit; no manual tagging.
       - name: Create release
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "$GITHUB_REF_NAME" dist/* --title "Macumba $GITHUB_REF_NAME" --notes-file notes.md
+          VERSION: ${{ needs.check.outputs.version }}
+        run: gh release create "v$VERSION" dist/* --target "$GITHUB_SHA" --title "Macumba v$VERSION" --notes-file notes.md
 
   crates:
     name: Publish crates.io
-    needs: verify
-    if: startsWith(github.ref, 'refs/tags/v') || inputs.publish_crates
+    needs: check
+    if: needs.check.outputs.crates_core == 'true' || needs.check.outputs.crates_cli == 'true'
     runs-on: ubuntu-latest
     environment: crates-io
     permissions:
@@ -149,27 +221,37 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           key: crates
-      # Trusted publishing (from the second release on). For the first
-      # release this step fails until the crates exist; publish 0.1.0
-      # manually with a token, then configure trusted publishers.
       - uses: rust-lang/crates-io-auth-action@v1
         id: auth
-      - name: Publish macumba-core, then macumba
+      - name: Publish macumba-core
+        if: needs.check.outputs.crates_core == 'true'
         env:
           CARGO_REGISTRY_TOKEN: ${{ steps.auth.outputs.token }}
+        run: cargo publish --locked -p macumba-core
+      - name: Wait for macumba-core in the index
+        if: needs.check.outputs.crates_core == 'true' && needs.check.outputs.crates_cli == 'true'
+        env:
+          VERSION: ${{ needs.check.outputs.version }}
         run: |
-          cargo publish --locked -p macumba-core
-          # wait for the index so the CLI can resolve the core
           for i in $(seq 1 30); do
-            cargo search macumba-core --limit 1 | grep -q macumba-core && break
+            code=$(curl -sS -o /dev/null -w '%{http_code}' \
+              -A 'macumba-release-workflow (https://github.com/Avaray/macumba)' \
+              "https://crates.io/api/v1/crates/macumba-core/$VERSION")
+            [ "$code" = 200 ] && exit 0
             sleep 10
           done
-          cargo publish --locked -p macumba
+          echo "macumba-core $VERSION not visible on crates.io after 5 min" >&2
+          exit 1
+      - name: Publish macumba
+        if: needs.check.outputs.crates_cli == 'true'
+        env:
+          CARGO_REGISTRY_TOKEN: ${{ steps.auth.outputs.token }}
+        run: cargo publish --locked -p macumba
 
   pypi-wheels:
     name: Wheels ${{ matrix.os }}
-    needs: verify
-    if: startsWith(github.ref, 'refs/tags/v') || inputs.publish_pypi
+    needs: check
+    if: needs.check.outputs.pypi == 'true'
     strategy:
       fail-fast: false
       matrix:
@@ -205,8 +287,8 @@ jobs:
 
   pypi-sdist:
     name: sdist
-    needs: verify
-    if: startsWith(github.ref, 'refs/tags/v') || inputs.publish_pypi
+    needs: check
+    if: needs.check.outputs.pypi == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -222,7 +304,8 @@ jobs:
 
   pypi:
     name: Publish PyPI (trusted publishing)
-    needs: [pypi-wheels, pypi-sdist]
+    needs: [check, pypi-wheels, pypi-sdist]
+    if: needs.check.outputs.pypi == 'true'
     runs-on: ubuntu-latest
     environment: pypi
     permissions:
@@ -238,8 +321,8 @@ jobs:
 
   npm:
     name: Publish npm (trusted publishing)
-    needs: verify
-    if: startsWith(github.ref, 'refs/tags/v') || inputs.publish_npm
+    needs: check
+    if: needs.check.outputs.npm == 'true'
     runs-on: ubuntu-latest
     environment: npm
     permissions:
