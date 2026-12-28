@@ -6,6 +6,10 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+
+- Macumba Color fill tuck no longer dilates fills into neighbouring fills, only under the outline: thin stripes keep their width and stripe pairs separated by a thin gap no longer merge (ramen noodles and bowl pattern); median color MAE on the author's flat fixtures improves 10.22 -> 8.84. Golden color fixtures updated.
+
 ## [0.2.0] - 2026-12-28
 
 ### Added

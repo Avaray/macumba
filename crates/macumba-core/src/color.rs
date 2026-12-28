@@ -835,15 +835,19 @@ pub fn convert_color(image: &Image<'_>, config: &ColorConfig) -> Result<Output, 
         if !mask.iter().any(|&m| m) {
             continue;
         }
-        // Tuck under the outline, but never reach the silhouette edge:
-        // with a thin outline the old 3px dilation ran straight through
-        // it to the foreground boundary, and tracing smoothing then
-        // pushed color outside the contour. Keep a 2px guard band
-        // inside the silhouette (the clip below is the hard guarantee).
+        // Tuck under the outline only: dilation may enter outline
+        // pixels (so no white gap opens between fill and contour),
+        // never other fills. Dilating into neighbouring fills made
+        // thin stripes grow by tuck_pixels on both sides and merged
+        // stripe pairs separated by a thin gap (ramen noodles and the
+        // bowl pattern). Keep a 2px guard band inside the silhouette
+        // so a thin outline is not crossed (the clip below is the
+        // hard guarantee).
         let allowed: Vec<bool> = tuck_guard
             .iter()
             .zip(&mask)
-            .map(|(&guard, &own)| guard || own)
+            .zip(&outline)
+            .map(|((&guard, &own), &is_outline)| own || (guard && is_outline))
             .collect();
         let tucked = dilate_into(&mask, &allowed, w, h, config.tuck_pixels);
         let (path, segments, polygons) =

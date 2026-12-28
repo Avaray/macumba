@@ -226,3 +226,47 @@ fn color_semantic_detail_protection_keeps_pupil() {
     );
     assert!(protected.report.color_mae < unprotected.report.color_mae);
 }
+
+/// Ramen regression: thin brown stripes on cream and a pink stripe
+/// pair separated by a thin white gap, inside a black contour. The
+/// fill tuck used to dilate every fill into neighbouring fills, so
+/// stripes grew by tuck_pixels on both sides and the pink pair
+/// merged into one band. Tuck may only enter outline pixels.
+#[test]
+fn color_tuck_does_not_fatten_thin_stripes() {
+    let size = 256u32;
+    let mut rgba = vec![0u8; (size * size * 4) as usize];
+    for y in 0..size {
+        for x in 0..size {
+            let px: [u8; 4] = if x < 16 || x >= size - 16 || y < 16 || y >= size - 16 {
+                [255, 255, 255, 255] // background
+            } else if x < 24 || x >= size - 24 || y < 24 || y >= size - 24 {
+                [10, 10, 10, 255] // black contour
+            } else if y < 150 {
+                // cream with 6px brown stripes every 24px
+                if (x % 24) < 6 {
+                    [150, 100, 60, 255]
+                } else {
+                    [245, 230, 190, 255]
+                }
+            } else if (170..178).contains(&y) || (184..192).contains(&y) {
+                [240, 110, 130, 255] // pink stripe pair, 6px white gap
+            } else {
+                [250, 250, 248, 255]
+            };
+            let i = ((y * size + x) * 4) as usize;
+            rgba[i..i + 4].copy_from_slice(&px);
+        }
+    }
+    let image = Image {
+        rgba: &rgba,
+        width: size,
+        height: size,
+    };
+    let out = convert_color(&image, &ColorConfig::default()).unwrap();
+    assert!(
+        out.report.color_mae < 6.0,
+        "stripes distorted, color MAE too high: {}",
+        out.report.color_mae
+    );
+}
