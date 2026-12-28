@@ -1,7 +1,7 @@
 {
  "engine": "Macumba Color",
  "algorithm_version": "0.1.1",
- "note": "Author's own MOSS flat generations, 512x512 opaque RGB. render_back_iou omitted: metric is wrong for opaque inputs (reference alpha covers crop rectangle).",
+ "note": "Author's own MOSS flat generations, 512x512 opaque RGB.",
  "files": [
   {
    "input": "stylo-flat_20261227-210808-34ce_a-bowl-of-ramen-with-chopsticks-and-an-egg-14_00001.png",
@@ -10,7 +10,8 @@
    "commands": 1399,
    "colors": 12,
    "regions": 733,
-   "color_mae": 12.4
+   "render_back_iou": 0.990513,
+   "color_mae": 12.032
   },
   {
    "input": "stylo-flat_20261227-213534-61a4_a-birthday-cake-with-pink-frosting-2_00001.png",
@@ -19,7 +20,8 @@
    "commands": 1338,
    "colors": 12,
    "regions": 818,
-   "color_mae": 10.072
+   "render_back_iou": 0.99158,
+   "color_mae": 9.352
   },
   {
    "input": "stylo-flat_20261227-213534-61a4_a-black-and-white-panda-eating-green-bamboo-stalks-4_00001.png",
@@ -28,7 +30,8 @@
    "commands": 1675,
    "colors": 9,
    "regions": 651,
-   "color_mae": 7.401
+   "render_back_iou": 0.99134,
+   "color_mae": 6.857
   },
   {
    "input": "stylo-flat_20261227-213534-61a4_a-hot-air-balloon-with-red-3_00001.png",
@@ -37,7 +40,8 @@
    "commands": 528,
    "colors": 9,
    "regions": 472,
-   "color_mae": 8.924
+   "render_back_iou": 0.991642,
+   "color_mae": 8.325
   },
   {
    "input": "stylo-flat_20261227-213534-61a4_a-paint-roller-with-mint-green-paint-and-drips-beside-an-ope-4_00001.png",
@@ -46,7 +50,8 @@
    "commands": 1142,
    "colors": 11,
    "regions": 631,
-   "color_mae": 10.93
+   "render_back_iou": 0.986962,
+   "color_mae": 9.967
   },
   {
    "input": "stylo-flat_20261227-213534-61a4_a-tall-hamburger-with-lettuce-4_00001.png",
@@ -55,7 +60,8 @@
    "commands": 1453,
    "colors": 10,
    "regions": 602,
-   "color_mae": 6.339
+   "render_back_iou": 0.995343,
+   "color_mae": 6.174
   },
   {
    "input": "stylo-flat_20261227-214247-8df0_a-glass-potion-bottle-with-bubbling-teal-liquid-2_00001.png",
@@ -64,7 +70,8 @@
    "commands": 1080,
    "colors": 12,
    "regions": 830,
-   "color_mae": 11.027
+   "render_back_iou": 0.989364,
+   "color_mae": 10.327
   },
   {
    "input": "stylo-flat_20261227-214247-8df0_a-pine-forest-scene-with-three-layered-green-pines_00001.png",
@@ -73,7 +80,8 @@
    "commands": 1407,
    "colors": 9,
    "regions": 859,
-   "color_mae": 8.14
+   "render_back_iou": 0.987867,
+   "color_mae": 7.43
   },
   {
    "input": "stylo-flat_20261227-214247-8df0_a-snowman-with-a-carrot-nose_00001.png",
@@ -82,7 +90,8 @@
    "commands": 1660,
    "colors": 12,
    "regions": 768,
-   "color_mae": 10.348
+   "render_back_iou": 0.988185,
+   "color_mae": 9.639
   },
   {
    "input": "stylo-flat_20261227-214247-8df0_a-soccer-player-in-a-red-striped-jersey-kicking-a-black-and_00001.png",
@@ -91,7 +100,8 @@
    "commands": 1631,
    "colors": 12,
    "regions": 1065,
-   "color_mae": 16.657
+   "render_back_iou": 0.980975,
+   "color_mae": 15.49
   },
   {
    "input": "stylo-flat_20261227-214247-8df0_a-white-ambulance-with-a-red-cross-and-blue-stripe-2_00001.png",
@@ -100,7 +110,8 @@
    "commands": 1316,
    "colors": 12,
    "regions": 604,
-   "color_mae": 17.803
+   "render_back_iou": 0.992519,
+   "color_mae": 17.183
   },
   {
    "input": "stylo-flat_20261227-214247-8df0_a-white-windmill-with-four-lattice-sails-in-a-green-field-wi-2_00001.png",
@@ -109,7 +120,8 @@
    "commands": 1919,
    "colors": 13,
    "regions": 976,
-   "color_mae": 12.533
+   "render_back_iou": 0.992114,
+   "color_mae": 11.889
   },
   {
    "input": "stylo-flat_20261227-214544-8d22_a-coral-reef-with-pink-and-orange-corals_00001.png",
@@ -118,7 +130,8 @@
    "commands": 2012,
    "colors": 14,
    "regions": 1197,
-   "color_mae": 12.574
+   "render_back_iou": 0.986446,
+   "color_mae": 11.958
   },
   {
    "input": "stylo-flat_20261227-214544-8d22_a-glass-jar-of-strawberry-jam-with-a-red-gingham-lid-and-str_00001.png",
@@ -127,7 +140,8 @@
    "commands": 2506,
    "colors": 11,
    "regions": 592,
-   "color_mae": 12.9
+   "render_back_iou": 0.992603,
+   "color_mae": 12.454
   },
   {
    "input": "stylo-flat_20261227-214544-8d22_a-knight-in-silver-armor-with-a-red-plume-helmet-holding-a-s_00001.png",
@@ -136,7 +150,8 @@
    "commands": 1777,
    "colors": 11,
    "regions": 872,
-   "color_mae": 12.752
+   "render_back_iou": 0.986889,
+   "color_mae": 12.042
   },
   {
    "input": "stylo-flat_20261227-214544-8d22_a-purple-train-locomotive-with-a-round-window-2_00001.png",
@@ -145,7 +160,8 @@
    "commands": 1395,
    "colors": 14,
    "regions": 575,
-   "color_mae": 12.555
+   "render_back_iou": 0.987827,
+   "color_mae": 11.714
   },
   {
    "input": "stylo-flat_20261227-214544-8d22_a-smartwatch-with-a-teal-strap-showing-a-heart-rate-line-and-2_00001.png",
@@ -154,7 +170,8 @@
    "commands": 979,
    "colors": 11,
    "regions": 290,
-   "color_mae": 9.338
+   "render_back_iou": 0.990472,
+   "color_mae": 8.896
   },
   {
    "input": "stylo-flat_20261227-214544-8d22_a-tiny-treehouse-in-a-big-oak-tree-with-a-rope-ladder-2_00001.png",
@@ -163,7 +180,8 @@
    "commands": 1962,
    "colors": 11,
    "regions": 728,
-   "color_mae": 11.083
+   "render_back_iou": 0.989736,
+   "color_mae": 10.241
   },
   {
    "input": "stylo-flat_20261227-214841-d09f_a-baker-in-a-tall-white-hat-holding-a-tray-of-golden-bread-l_00001.png",
@@ -172,7 +190,8 @@
    "commands": 1089,
    "colors": 11,
    "regions": 704,
-   "color_mae": 13.241
+   "render_back_iou": 0.988767,
+   "color_mae": 12.808
   },
   {
    "input": "stylo-flat_20261227-214841-d09f_a-black-and-white-penguin-wearing-a-blue-striped-scarf-and-o-2_00001.png",
@@ -181,7 +200,8 @@
    "commands": 842,
    "colors": 9,
    "regions": 545,
-   "color_mae": 17.228
+   "render_back_iou": 0.992488,
+   "color_mae": 16.849
   },
   {
    "input": "stylo-flat_20261227-214841-d09f_a-blue-teapot-pouring-tea-into-a-white-cup-with-steam-curls_00001.png",
@@ -190,7 +210,8 @@
    "commands": 828,
    "colors": 7,
    "regions": 832,
-   "color_mae": 10.103
+   "render_back_iou": 0.98749,
+   "color_mae": 9.611
   },
   {
    "input": "stylo-flat_20261227-214841-d09f_a-bonsai-tree-with-twisted-brown-trunk-and-green-cloud-like-2_00001.png",
@@ -199,7 +220,8 @@
    "commands": 1307,
    "colors": 12,
    "regions": 981,
-   "color_mae": 10.229
+   "render_back_iou": 0.987743,
+   "color_mae": 9.397
   },
   {
    "input": "stylo-flat_20261227-214841-d09f_a-bowl-of-ramen-with-wavy-noodles-lifted-by-chopsticks_00001.png",
@@ -208,7 +230,8 @@
    "commands": 2084,
    "colors": 12,
    "regions": 683,
-   "color_mae": 19.023
+   "render_back_iou": 0.992064,
+   "color_mae": 18.586
   },
   {
    "input": "stylo-flat_20261227-214841-d09f_a-boxer-with-red-gloves-and-a-championship-belt-raising-both-2_00001.png",
@@ -217,7 +240,8 @@
    "commands": 1329,
    "colors": 9,
    "regions": 851,
-   "color_mae": 8.969
+   "render_back_iou": 0.989928,
+   "color_mae": 8.356
   },
   {
    "input": "stylo-flat_20261227-214841-d09f_a-brown-bear-holding-a-jar-of-golden-honey-with-bees-flying-2_00001.png",
@@ -226,7 +250,8 @@
    "commands": 1381,
    "colors": 9,
    "regions": 832,
-   "color_mae": 7.835
+   "render_back_iou": 0.991928,
+   "color_mae": 7.415
   },
   {
    "input": "stylo-flat_20261227-214841-d09f_a-cactus-in-a-clay-pot-with-pink-flowers-and-small-white-spi-2_00001.png",
@@ -235,7 +260,8 @@
    "commands": 1321,
    "colors": 11,
    "regions": 682,
-   "color_mae": 10.828
+   "render_back_iou": 0.990215,
+   "color_mae": 10.183
   },
   {
    "input": "stylo-flat_20261227-214841-d09f_a-crescent-moon-with-a-sleepy-face_00001.png",
@@ -244,7 +270,8 @@
    "commands": 1275,
    "colors": 12,
    "regions": 930,
-   "color_mae": 8.926
+   "render_back_iou": 0.989103,
+   "color_mae": 8.569
   },
   {
    "input": "stylo-flat_20261227-214841-d09f_a-cute-white-ghost-with-rosy-cheeks-holding-a-small-orange-p-2_00001.png",
@@ -253,7 +280,8 @@
    "commands": 810,
    "colors": 8,
    "regions": 453,
-   "color_mae": 5.579
+   "render_back_iou": 0.993331,
+   "color_mae": 5.29
   },
   {
    "input": "stylo-flat_20261227-214841-d09f_a-firefighter-in-a-red-helmet-spraying-a-curved-stream-of-bl-2_00001.png",
@@ -262,7 +290,8 @@
    "commands": 1506,
    "colors": 12,
    "regions": 858,
-   "color_mae": 13.914
+   "render_back_iou": 0.979478,
+   "color_mae": 12.497
   },
   {
    "input": "stylo-flat_20261227-214841-d09f_a-flying-carpet-with-red-and-gold-patterns-carrying-a-teapot-2_00001.png",
@@ -271,7 +300,8 @@
    "commands": 1652,
    "colors": 11,
    "regions": 1327,
-   "color_mae": 14.351
+   "render_back_iou": 0.983258,
+   "color_mae": 13.875
   },
   {
    "input": "stylo-flat_20261227-214841-d09f_a-garden-shovel-stuck-in-brown-soil-beside-a-small-green-spr-2_00001.png",
@@ -280,7 +310,8 @@
    "commands": 1109,
    "colors": 13,
    "regions": 515,
-   "color_mae": 8.419
+   "render_back_iou": 0.984524,
+   "color_mae": 7.433
   },
   {
    "input": "stylo-flat_20261227-214841-d09f_a-gardener-in-green-overalls-watering-a-tall-sunflower-with-2_00001.png",
@@ -289,7 +320,8 @@
    "commands": 1877,
    "colors": 13,
    "regions": 1117,
-   "color_mae": 13.072
+   "render_back_iou": 0.980683,
+   "color_mae": 12.203
   },
   {
    "input": "stylo-flat_20261227-214841-d09f_a-glass-fishbowl-with-a-goldfish-2_00001.png",
@@ -298,7 +330,8 @@
    "commands": 1284,
    "colors": 14,
    "regions": 466,
-   "color_mae": 13.704
+   "render_back_iou": 0.995144,
+   "color_mae": 13.56
   },
   {
    "input": "stylo-flat_20261227-214841-d09f_a-green-market-stall-with-a-striped-canopy-and-crates-of-col_00001.png",
@@ -307,7 +340,8 @@
    "commands": 2034,
    "colors": 14,
    "regions": 314,
-   "color_mae": 13.326
+   "render_back_iou": 0.99387,
+   "color_mae": 13.046
   },
   {
    "input": "stylo-flat_20261227-214841-d09f_a-green-tree-with-round-canopy-full-of-red-apples-and-a-swin-2_00001.png",
@@ -316,7 +350,8 @@
    "commands": 1772,
    "colors": 12,
    "regions": 658,
-   "color_mae": 9.228
+   "render_back_iou": 0.989045,
+   "color_mae": 8.571
   },
   {
    "input": "stylo-flat_20261227-214841-d09f_a-green-turtle-with-a-patterned-brown-shell-walking-on-green-2_00001.png",
@@ -325,7 +360,8 @@
    "commands": 1076,
    "colors": 10,
    "regions": 488,
-   "color_mae": 8.196
+   "render_back_iou": 0.987904,
+   "color_mae": 7.846
   },
   {
    "input": "stylo-flat_20261227-214841-d09f_a-happy-orange-cat-with-darker-stripes-sitting-and-waving-on_00001.png",
@@ -334,7 +370,8 @@
    "commands": 1570,
    "colors": 8,
    "regions": 780,
-   "color_mae": 9.365
+   "render_back_iou": 0.991639,
+   "color_mae": 8.967
   },
   {
    "input": "stylo-flat_20261227-214841-d09f_a-key-ring-with-a-big-brass-key_00001.png",
@@ -343,7 +380,8 @@
    "commands": 933,
    "colors": 11,
    "regions": 606,
-   "color_mae": 10.356
+   "render_back_iou": 0.993222,
+   "color_mae": 10.142
   },
   {
    "input": "stylo-flat_20261227-214841-d09f_a-magic-mushroom-house-with-a-red-spotted-cap-roof-2_00001.png",
@@ -352,7 +390,8 @@
    "commands": 1588,
    "colors": 13,
    "regions": 622,
-   "color_mae": 13.079
+   "render_back_iou": 0.991324,
+   "color_mae": 12.737
   },
   {
    "input": "stylo-flat_20261227-214841-d09f_a-mail-carrier-in-a-blue-uniform-riding-a-bicycle-with-a-big-2_00001.png",
@@ -361,7 +400,8 @@
    "commands": 1940,
    "colors": 12,
    "regions": 1201,
-   "color_mae": 14.407
+   "render_back_iou": 0.989844,
+   "color_mae": 14.107
   },
   {
    "input": "stylo-flat_20261227-214841-d09f_a-painter-in-a-blue-beret-holding-a-palette-with-colorful-pa_00001.png",
@@ -370,7 +410,8 @@
    "commands": 2212,
    "colors": 14,
    "regions": 811,
-   "color_mae": 12.941
+   "render_back_iou": 0.989273,
+   "color_mae": 12.302
   },
   {
    "input": "stylo-flat_20261227-214841-d09f_a-pair-of-red-headphones-with-cushioned-ear-cups-and-a-thin-2_00001.png",
@@ -379,7 +420,8 @@
    "commands": 731,
    "colors": 9,
    "regions": 821,
-   "color_mae": 8.959
+   "render_back_iou": 0.983279,
+   "color_mae": 7.596
   },
   {
    "input": "stylo-flat_20261227-214841-d09f_a-picnic-basket-with-a-checkered-cloth_00001.png",
@@ -388,7 +430,8 @@
    "commands": 1711,
    "colors": 14,
    "regions": 602,
-   "color_mae": 10.807
+   "render_back_iou": 0.994389,
+   "color_mae": 10.74
   },
   {
    "input": "stylo-flat_20261227-214841-d09f_a-pink-flamingo-standing-on-one-thin-leg-in-shallow-blue-wat-2_00001.png",
@@ -397,7 +440,8 @@
    "commands": 565,
    "colors": 9,
    "regions": 483,
-   "color_mae": 7.178
+   "render_back_iou": 0.98636,
+   "color_mae": 6.842
   },
   {
    "input": "stylo-flat_20261227-214841-d09f_a-pumpkin-patch-with-orange-pumpkins-of-different-sizes_00001.png",
@@ -406,7 +450,8 @@
    "commands": 1576,
    "colors": 7,
    "regions": 824,
-   "color_mae": 7.595
+   "render_back_iou": 0.991442,
+   "color_mae": 7.379
   },
   {
    "input": "stylo-flat_20261227-214841-d09f_a-red-and-white-striped-lighthouse-on-grey-rocks-beside-teal_00001.png",
@@ -415,7 +460,8 @@
    "commands": 1043,
    "colors": 12,
    "regions": 326,
-   "color_mae": 11.36
+   "render_back_iou": 0.991304,
+   "color_mae": 10.917
   },
   {
    "input": "stylo-flat_20261227-214841-d09f_a-red-barn-with-white-cross-braced-doors-2_00001.png",
@@ -424,7 +470,8 @@
    "commands": 1445,
    "colors": 11,
    "regions": 483,
-   "color_mae": 14.562
+   "render_back_iou": 0.989218,
+   "color_mae": 14.302
   },
   {
    "input": "stylo-flat_20261227-214841-d09f_a-red-fire-extinguisher-with-a-black-hose-2_00001.png",
@@ -433,7 +480,8 @@
    "commands": 935,
    "colors": 11,
    "regions": 432,
-   "color_mae": 13.512
+   "render_back_iou": 0.989024,
+   "color_mae": 12.898
   },
   {
    "input": "stylo-flat_20261227-214841-d09f_a-small-red-airplane-with-white-wings-and-a-spinning-propell_00001.png",
@@ -442,7 +490,8 @@
    "commands": 1084,
    "colors": 11,
    "regions": 1095,
-   "color_mae": 12.027
+   "render_back_iou": 0.986041,
+   "color_mae": 11.222
   },
   {
    "input": "stylo-flat_20261227-214841-d09f_a-smiling-yellow-sun-with-triangular-rays-wearing-sunglasses_00001.png",
@@ -451,7 +500,8 @@
    "commands": 1038,
    "colors": 11,
    "regions": 861,
-   "color_mae": 8.411
+   "render_back_iou": 0.98758,
+   "color_mae": 8.284
   },
   {
    "input": "stylo-flat_20261227-214841-d09f_a-stack-of-pancakes-with-melting-butter-2_00001.png",
@@ -460,7 +510,8 @@
    "commands": 1214,
    "colors": 13,
    "regions": 482,
-   "color_mae": 11.497
+   "render_back_iou": 0.993673,
+   "color_mae": 11.384
   },
   {
    "input": "stylo-flat_20261227-214841-d09f_a-stone-castle-with-two-towers-2_00001.png",
@@ -469,7 +520,8 @@
    "commands": 1911,
    "colors": 12,
    "regions": 449,
-   "color_mae": 13.255
+   "render_back_iou": 0.992653,
+   "color_mae": 12.674
   },
   {
    "input": "stylo-flat_20261227-214841-d09f_a-teal-backpack-with-brown-straps-2_00001.png",
@@ -478,7 +530,8 @@
    "commands": 1304,
    "colors": 13,
    "regions": 378,
-   "color_mae": 9.321
+   "render_back_iou": 0.993825,
+   "color_mae": 8.897
   },
   {
    "input": "stylo-flat_20261227-214841-d09f_a-treasure-chest-overflowing-with-gold-coins-2_00001.png",
@@ -487,7 +540,8 @@
    "commands": 2196,
    "colors": 12,
    "regions": 416,
-   "color_mae": 12.436
+   "render_back_iou": 0.993949,
+   "color_mae": 11.903
   },
   {
    "input": "stylo-flat_20261227-214841-d09f_a-volcano-with-grey-slopes-erupting-orange-lava-streams_00001.png",
@@ -496,7 +550,8 @@
    "commands": 1017,
    "colors": 10,
    "regions": 630,
-   "color_mae": 7.807
+   "render_back_iou": 0.989063,
+   "color_mae": 7.368
   },
   {
    "input": "stylo-flat_20261227-214841-d09f_a-waterfall-between-grey-rocks-flowing-into-a-blue-pool-with-2_00001.png",
@@ -505,7 +560,8 @@
    "commands": 1325,
    "colors": 11,
    "regions": 443,
-   "color_mae": 10.485
+   "render_back_iou": 0.993398,
+   "color_mae": 9.88
   },
   {
    "input": "stylo-flat_20261227-214841-d09f_a-white-windmill-with-four-lattice-sails-in-a-green-field-wi-2_00001.png",
@@ -514,7 +570,8 @@
    "commands": 2038,
    "colors": 13,
    "regions": 943,
-   "color_mae": 12.454
+   "render_back_iou": 0.993737,
+   "color_mae": 12.221
   },
   {
    "input": "stylo-flat_20261227-214841-d09f_a-wizard-in-a-purple-star-patterned-robe-and-pointed-hat-hol-2_00001.png",
@@ -523,7 +580,8 @@
    "commands": 1393,
    "colors": 11,
    "regions": 697,
-   "color_mae": 12.625
+   "render_back_iou": 0.991407,
+   "color_mae": 12.361
   },
   {
    "input": "stylo-flat_20261227-214841-d09f_a-yellow-rubber-duck-with-an-orange-beak-sitting-in-blue-bat-2_00001.png",
@@ -532,7 +590,8 @@
    "commands": 1172,
    "colors": 10,
    "regions": 422,
-   "color_mae": 8.41
+   "render_back_iou": 0.988292,
+   "color_mae": 7.537
   }
  ]
 }

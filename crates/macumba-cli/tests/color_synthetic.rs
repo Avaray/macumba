@@ -66,6 +66,51 @@ fn color_synthetic_gate() {
 }
 
 #[test]
+fn opaque_white_background_render_back_iou() {
+    // Regression: render_back_iou used the source alpha as the
+    // reference silhouette, so for opaque inputs it compared against
+    // the whole crop rectangle (~0.64 median on real fixtures)
+    // instead of the foreground mask.
+    let size = 256;
+    let mut rgba = synthetic_flat(size);
+    for px in rgba.as_chunks_mut::<4>().0 {
+        if px[3] == 0 {
+            *px = [255, 255, 255, 255]; // opaque white background
+        }
+    }
+    let image = Image {
+        rgba: &rgba,
+        width: size,
+        height: size,
+    };
+    let out = convert_color(&image, &ColorConfig::default()).unwrap();
+    assert!(
+        out.report.render_back_iou > 0.95,
+        "opaque silhouette IoU too low: {}",
+        out.report.render_back_iou
+    );
+    // Same graphic on a transparent background: no regression, and the
+    // two metrics agree closely.
+    let transparent = synthetic_flat(size);
+    let transparent_out = convert_color(
+        &Image {
+            rgba: &transparent,
+            width: size,
+            height: size,
+        },
+        &ColorConfig::default(),
+    )
+    .unwrap();
+    assert!(transparent_out.report.render_back_iou > 0.95);
+    assert!(
+        (out.report.render_back_iou - transparent_out.report.render_back_iou).abs() < 0.02,
+        "opaque {} vs transparent {} IoU diverge",
+        out.report.render_back_iou,
+        transparent_out.report.render_back_iou
+    );
+}
+
+#[test]
 fn color_fills_are_clipped_to_silhouette() {
     // Thin outline (3px at 256): the old 3px tuck reached the
     // silhouette edge and smoothing pushed color outside the contour.

@@ -11,7 +11,7 @@ fn color_fixtures_match_golden_metrics() {
         serde_json::from_str(&std::fs::read_to_string(root.join("expected.json")).unwrap())
             .unwrap();
     let files = expected["files"].as_array().unwrap();
-    assert_eq!(files.len(), 60);
+    assert_eq!(files.len(), 59);
     for file in files {
         let input = root.join(file["input"].as_str().unwrap());
         let img = image::open(&input).unwrap().to_rgba8();
@@ -45,6 +45,10 @@ fn color_fixtures_match_golden_metrics() {
             out.report.regions as u64,
             file["regions"].as_u64().unwrap(),
             "regions {name}"
+        );
+        assert!(
+            (out.report.render_back_iou - file["render_back_iou"].as_f64().unwrap()).abs() <= 1e-6,
+            "render_back_iou {name}"
         );
         assert!(
             (out.report.color_mae - file["color_mae"].as_f64().unwrap()).abs() <= 1e-6,

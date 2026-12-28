@@ -952,15 +952,28 @@ pub fn convert_color(image: &Image<'_>, config: &ColorConfig) -> Result<Output, 
     }
     let crop_w = max_x - min_x;
     let crop_h = max_y - min_y;
+    // Reference alpha comes from the foreground mask, not the source
+    // alpha: for opaque inputs (white background) the source alpha is
+    // 255 over the whole crop rectangle, which made render_back_iou
+    // compare the silhouette against that rectangle. Background pixels
+    // (border-connected, see `foreground`) get alpha 0; foreground
+    // pixels keep their source alpha, so transparent inputs are
+    // unchanged.
+    let foreground = &foreground;
     let crop: Vec<[f64; 4]> = (0..crop_h)
         .flat_map(|y| {
             (0..crop_w).map(move |x| {
-                let i = ((min_y + y) * w + min_x + x) * 4;
+                let index = (min_y + y) * w + min_x + x;
+                let i = index * 4;
                 [
                     image.rgba[i] as f64,
                     image.rgba[i + 1] as f64,
                     image.rgba[i + 2] as f64,
-                    image.rgba[i + 3] as f64,
+                    if foreground[index] {
+                        image.rgba[i + 3] as f64
+                    } else {
+                        0.0
+                    },
                 ]
             })
         })

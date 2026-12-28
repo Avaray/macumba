@@ -39,6 +39,17 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- Macumba Color `render_back_iou` for opaque inputs (white
+  background): the reference silhouette was the source alpha, which
+  covers the whole crop rectangle, so the metric reported ~0.64
+  median on the flat fixtures instead of the true silhouette IoU.
+  The reference now uses the foreground mask from background
+  detection (border-connected background removal); transparent
+  inputs are unchanged and SVG output is byte-identical. Median
+  fixture IoU is now 0.990, and `color_mae` (averaged over the
+  rendered/reference intersection) drops 11.03 -> 10.33 median.
+  Golden color fixtures now record `render_back_iou`.
+
 - Python CLI/stubs parity: `--preserve-framing` and the
   `preserve_framing` type-stub entries were missing.
 
