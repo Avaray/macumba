@@ -26,7 +26,8 @@ viewBox, and reports quality metrics for every conversion.
     pip install macumba-svg
     npm install macumba
 
-Pre-built binaries are available on GitHub Releases.
+Pre-built binaries (`macumba-linux-amd64`, `macumba-linux-arm64`,
+`macumba-windows-amd64.exe`) are available on GitHub Releases.
 Try it in the browser: https://dav.one/macumba/
 
 ## Usage
@@ -50,17 +51,17 @@ JavaScript / WebAssembly:
 
 ## Status
 
-0.1.0: monorepo, Rust core with both engines, parallel CLI, Python
-package (`macumba-svg`, CLI parity, type stubs) and WASM package
-(`macumba`, browser demo at dav.one/macumba/).
-Macumba Mono (optimal-path DP, continuity, fair-curve, semantic detail
-protection, compact serializer) is at byte parity with the Python
-v2.4.0 reference on the golden mono-24 fixture set (24/24). Macumba
-Color (outline separation, deterministic k-means palette, region
-merging, fills tucked under the outline) is a faithful port of the
-Python v0.1.0 reference, gated by synthetic in-code tests; golden
-color fixtures will use the author's own graphics. CLI, Python and
-WASM bindings share the core.
+0.2.1: Rust core with both engines, parallel CLI, Python package
+(`macumba-svg`, CLI parity, type stubs) and WASM package (`macumba`,
+browser demo at dav.one/macumba/), published on crates.io, PyPI, npm
+and GitHub Releases. Macumba Mono (optimal-path DP, continuity,
+fair-curve, semantic detail protection, compact serializer) is at
+byte parity with the Python v2.4.0 reference on the golden mono-24
+fixture set (24/24). Macumba Color (outline separation, deterministic
+k-means palette, region merging with `min_region_area` 100 by default,
+semantic detail protection for dark fills and pupils, fills tucked
+under the outline) is gated by golden fixtures from the author's own
+flat graphics. CLI, Python and WASM bindings share the core.
 
 ## License
 

@@ -6,6 +6,8 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.2.1] - 2026-12-28
+
 ### Removed
 
 - Duotone Mono mode (core `duotone` / `duotone_opacity`, CLI `--duotone` / `--duotone-opacity`, Python `duotone=` / `duotone_opacity=`, WASM `duotone` / `duotoneOpacity`): emitting the traced silhouette as an outline-plus-tint pair does not produce real duotone icons, which need separately drawn primary and secondary shapes, so the mode is removed rather than kept as a misleading approximation. Mono output without duotone is byte-identical to before (mono-24 parity unchanged).
