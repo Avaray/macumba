@@ -5,7 +5,10 @@
   "license": "MIT",
   "author": "Dawid Wasowski <contact@dav.one>",
   "homepage": "https://dav.one/macumba/",
-  "repository": "https://github.com/Avaray/macumba",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Avaray/macumba.git"
+  },
   "keywords": [
     "svg",
     "vectorizer",
@@ -25,7 +28,7 @@
     "LICENSE"
   ],
   "scripts": {
-    "build": "wasm-pack build --target web --out-dir pkg --out-name macumba"
+    "build": "wasm-pack build --target web --out-dir pkg --out-name macumba && rm -f pkg/.gitignore"
   },
   "exports": {
     ".": {

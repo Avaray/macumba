@@ -6,6 +6,12 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+
+- PyPI release: PyO3 `generate-import-lib` feature so Windows wheels build
+  without a local interpreter; npm tarball now includes the WASM files
+  (wasm-pack `pkg/.gitignore` removed after build).
+
 ## [0.1.1] - 2026-12-27
 
 ### Added
