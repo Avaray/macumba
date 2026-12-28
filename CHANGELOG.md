@@ -6,6 +6,10 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed
+
+- README rewritten: no badges, lowercase `macumba` heading, specialized-vectorizer positioning with a Potrace/VTracer comparison table; Status and Releasing sections removed (the release process lives in AGENTS.md).
+
 ## [0.2.1] - 2026-12-28
 
 ### Removed

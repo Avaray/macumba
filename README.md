@@ -1,24 +1,23 @@
-# Macumba
+# macumba
 
-[![CI](https://github.com/Avaray/macumba/actions/workflows/ci.yml/badge.svg)](https://github.com/Avaray/macumba/actions/workflows/ci.yml)
-[![crates.io](https://img.shields.io/crates/v/macumba.svg)](https://crates.io/crates/macumba)
-[![PyPI](https://img.shields.io/pypi/v/macumba-svg.svg)](https://pypi.org/project/macumba-svg/)
-[![npm](https://img.shields.io/npm/v/macumba.svg)](https://www.npmjs.com/package/macumba)
-[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
-
-Black magic for silhouettes. Macumba turns AI-generated pictograms and
-flat illustrations into clean, small, icon-ready SVG.
+Black magic for silhouettes. macumba is a vectorizer specialized for
+mono-pictogram graphics — black-and-white character silhouettes and
+icons — and flat color illustrations, especially AI-generated ones.
+It turns them into clean, small, icon-ready SVG: it cleans up AI
+raster noise, preserves negative space, normalizes padding and
+viewBox, and reports quality metrics for every conversion.
 
 Two engines:
 
 - **Macumba Mono** — black-and-white silhouettes and mono-pictograms.
   One path, `fill="currentColor"`, `fill-rule="evenodd"`, Tailwind-ready.
 - **Macumba Color** — flat color graphics with thick outlines,
-  quantized palette, layered regions, outline on top.
+  quantized palette, layered regions, outline on top. Work in
+  progress, still unstable.
 
-Macumba is specialized, not a general-purpose vectorizer. It cleans up
-AI raster noise, preserves negative space, normalizes padding and
-viewBox, and reports quality metrics for every conversion.
+Available as a CLI, a Rust library (`macumba-core`), a Python package
+(`macumba-svg`), a WASM/npm package for the browser, and an online
+demo: https://dav.one/macumba/
 
 ## Install
 
@@ -28,7 +27,6 @@ viewBox, and reports quality metrics for every conversion.
 
 Pre-built binaries (`macumba-linux-amd64`, `macumba-linux-arm64`,
 `macumba-windows-amd64.exe`) are available on GitHub Releases.
-Try it in the browser: https://dav.one/macumba/
 
 ## Usage
 
@@ -49,30 +47,29 @@ JavaScript / WebAssembly:
     await init();
     const { svg, report } = convertMono(rgba, width, height);
 
-## Status
+## How it compares
 
-0.2.1: Rust core with both engines, parallel CLI, Python package
-(`macumba-svg`, CLI parity, type stubs) and WASM package (`macumba`,
-browser demo at dav.one/macumba/), published on crates.io, PyPI, npm
-and GitHub Releases. Macumba Mono (optimal-path DP, continuity,
-fair-curve, semantic detail protection, compact serializer) is at
-byte parity with the Python v2.4.0 reference on the golden mono-24
-fixture set (24/24). Macumba Color (outline separation, deterministic
-k-means palette, region merging with `min_region_area` 100 by default,
-semantic detail protection for dark fills and pupils, fills tucked
-under the outline) is gated by golden fixtures from the author's own
-flat graphics. CLI, Python and WASM bindings share the core.
+macumba is an alternative to Potrace and VTracer for its niche, not a
+competitor as a general-purpose vectorizer: it does not try to trace
+arbitrary photos, logos or line art. It is specialized for
+mono-pictograms and flat graphics, where it adds what general tracers
+do not — AI-noise cleanup, negative-space and semantic-detail
+protection, icon normalization (`currentColor`, padding, square
+viewBox) and per-conversion quality metrics.
 
-## Releasing
+Median results on the author's 24-image mono-pictogram set
+(512×512, same normalization for both):
 
-Bump = release, no manual git tags. Pushing a new version in
-`Cargo.toml` to `main` runs the Release workflow, which checks
-GitHub Releases, crates.io, PyPI and npm for that exact version and
-publishes only where it is still missing (trusted publishing, raw
-binaries on the GitHub Release, tag `vX.Y.Z` created by the
-workflow). A release commit bumps the version in `Cargo.toml`,
-`Cargo.lock`, `pyproject.toml` and `crates/macumba-wasm/package.json`
-and dates the matching `CHANGELOG.md` section.
+| tool | IoU | SVG size | path commands |
+|---|---|---|---|
+| macumba Mono | 0.9893 | 4.5 KB | 235 |
+| Potrace | 0.9914 | 6.0 KB | 190 |
+
+Potrace remains the slightly more faithful pure tracer; macumba
+produces smaller files and handles the icon-specific cleanup and
+normalization around the trace. VTracer, measured earlier on a
+22-image set, reached IoU 0.9668 at 15.0 KB median — fast and
+general, but heavier and less faithful on this kind of graphic.
 
 ## License
 
