@@ -62,6 +62,7 @@ export interface ColorConfig {
   outlineThreshold?: number;
   outlineMaxSaturation?: number;
   minRegionArea?: number;
+  semanticDetailProtection?: boolean;
   cleanupArea?: number;
   tuckPixels?: number;
   mono?: MonoConfig;

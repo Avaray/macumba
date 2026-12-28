@@ -36,6 +36,7 @@ def convert_color(
     padding: float = ...,
     outline_detection: bool = ...,
     min_region_area: int = ...,
+    semantic_detail_protection: bool = ...,
     tuck_pixels: int = ...,
     preserve_framing: bool = ...,
 ) -> MacumbaOutput: ...
@@ -65,6 +66,7 @@ def convert_color_bytes(
     padding: float = ...,
     outline_detection: bool = ...,
     min_region_area: int = ...,
+    semantic_detail_protection: bool = ...,
     tuck_pixels: int = ...,
     preserve_framing: bool = ...,
 ) -> MacumbaOutput: ...

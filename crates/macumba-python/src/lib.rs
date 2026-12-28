@@ -95,6 +95,7 @@ struct ColorOptions {
     padding: f64,
     outline_detection: bool,
     min_region_area: u32,
+    semantic_detail_protection: bool,
     tuck_pixels: u32,
     preserve_framing: bool,
 }
@@ -107,6 +108,7 @@ impl ColorOptions {
             max_colors: self.max_colors,
             outline_detection: self.outline_detection,
             min_region_area: self.min_region_area,
+            semantic_detail_protection: self.semantic_detail_protection,
             tuck_pixels: self.tuck_pixels,
             preserve_framing: self.preserve_framing,
             ..ColorConfig::default()
@@ -219,7 +221,7 @@ fn convert_mono_py<'py>(
 
 /// Convert a flat color RGBA raster to SVG.
 #[pyfunction]
-#[pyo3(signature = (rgba, width, height, *, max_colors=14, canvas=512, padding=0.0625, outline_detection=true, min_region_area=40, tuck_pixels=3, preserve_framing=false))]
+#[pyo3(signature = (rgba, width, height, *, max_colors=14, canvas=512, padding=0.0625, outline_detection=true, min_region_area=40, semantic_detail_protection=true, tuck_pixels=3, preserve_framing=false))]
 #[allow(clippy::too_many_arguments)]
 fn convert_color_py<'py>(
     py: Python<'py>,
@@ -231,6 +233,7 @@ fn convert_color_py<'py>(
     padding: f64,
     outline_detection: bool,
     min_region_area: u32,
+    semantic_detail_protection: bool,
     tuck_pixels: u32,
     preserve_framing: bool,
 ) -> PyResult<Bound<'py, PyDict>> {
@@ -245,6 +248,7 @@ fn convert_color_py<'py>(
             padding,
             outline_detection,
             min_region_area,
+            semantic_detail_protection,
             tuck_pixels,
             preserve_framing,
         },
@@ -301,7 +305,7 @@ fn convert_mono_bytes_py<'py>(
 
 /// Decode PNG/JPEG/WebP bytes in Rust and convert with Color.
 #[pyfunction]
-#[pyo3(signature = (data, *, max_colors=14, canvas=512, padding=0.0625, outline_detection=true, min_region_area=40, tuck_pixels=3, preserve_framing=false))]
+#[pyo3(signature = (data, *, max_colors=14, canvas=512, padding=0.0625, outline_detection=true, min_region_area=40, semantic_detail_protection=true, tuck_pixels=3, preserve_framing=false))]
 #[allow(clippy::too_many_arguments)]
 fn convert_color_bytes_py<'py>(
     py: Python<'py>,
@@ -311,6 +315,7 @@ fn convert_color_bytes_py<'py>(
     padding: f64,
     outline_detection: bool,
     min_region_area: u32,
+    semantic_detail_protection: bool,
     tuck_pixels: u32,
     preserve_framing: bool,
 ) -> PyResult<Bound<'py, PyDict>> {
@@ -326,6 +331,7 @@ fn convert_color_bytes_py<'py>(
             padding,
             outline_detection,
             min_region_area,
+            semantic_detail_protection,
             tuck_pixels,
             preserve_framing,
         },

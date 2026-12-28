@@ -107,3 +107,77 @@ fn color_fills_are_clipped_to_silhouette() {
         out.svg
     );
 }
+
+/// Panda regression: a dark-grey eye patch (brightness ~53) with a
+/// black pupil inside a white face, black contour ring outside. Both
+/// patch and pupil fall under the outline threshold; without semantic
+/// detail protection they merge into one outline layer and the pupil
+/// disappears.
+#[test]
+fn color_semantic_detail_protection_keeps_pupil() {
+    let size = 256u32;
+    let mut rgba = vec![0u8; (size * size * 4) as usize];
+    let c = size as f64 / 2.0;
+    for y in 0..size {
+        for x in 0..size {
+            let (dx, dy) = (x as f64 - c, y as f64 - c);
+            let dist = (dx * dx + dy * dy).sqrt();
+            let patch = ((x as f64 - c * 0.62) / 34.0).powi(2)
+                + ((y as f64 - c * 0.9) / 46.0).powi(2)
+                < 1.0;
+            let pupil = ((x as f64 - c * 0.66) / 11.0).powi(2)
+                + ((y as f64 - c * 0.92) / 15.0).powi(2)
+                < 1.0;
+            let px: [u8; 4] = if dist > c * 0.95 {
+                [255, 255, 255, 255]
+            } else if dist > c * 0.88 {
+                [5, 5, 6, 255] // black contour
+            } else if pupil {
+                [0, 0, 1, 255] // black pupil
+            } else if patch {
+                [49, 50, 53, 255] // dark-grey eye patch
+            } else {
+                [246, 248, 248, 255] // white face
+            };
+            let i = ((y * size + x) * 4) as usize;
+            rgba[i..i + 4].copy_from_slice(&px);
+        }
+    }
+    let image = Image {
+        rgba: &rgba,
+        width: size,
+        height: size,
+    };
+    let protected = convert_color(&image, &ColorConfig::default()).unwrap();
+    assert!(
+        protected.report.protected_components >= 1,
+        "expected a rescued dark island / bimodal split"
+    );
+    assert!(
+        protected
+            .report
+            .palette
+            .iter()
+            .any(|color| color == "#313235" || color == "#303135" || color == "#323336"),
+        "grey patch must become a fill layer, palette: {:?}",
+        protected.report.palette
+    );
+    let unprotected = convert_color(
+        &image,
+        &ColorConfig {
+            semantic_detail_protection: false,
+            ..ColorConfig::default()
+        },
+    )
+    .unwrap();
+    assert_eq!(unprotected.report.protected_components, 0);
+    assert!(
+        !unprotected
+            .report
+            .palette
+            .iter()
+            .any(|color| color == "#313235" || color == "#303135" || color == "#323336"),
+        "without protection the patch stays in the outline layer"
+    );
+    assert!(protected.report.color_mae < unprotected.report.color_mae);
+}

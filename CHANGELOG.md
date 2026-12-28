@@ -8,6 +8,15 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- Macumba Color semantic detail protection (default on, toggleable):
+  a bimodal outline layer (near-black contour + dark-grey fills) is
+  split so dark fills become fill layers and black pupils/details
+  inside them survive instead of merging into the outline; small
+  compact high-contrast island regions are no longer merged away as
+  noise. Panda eyes, smartwatch screen and sunglasses are back;
+  median color MAE on the author's 60 flat fixtures improves
+  11.43 -> 11.05 at +1% median size. Golden color fixtures updated.
+
 - Duotone Mono mode (opt-in, default off; core `duotone` /
   `duotone_opacity`, CLI `--duotone` / `--duotone-opacity`, Python
   `duotone=True` / `duotone_opacity=`, WASM `duotone` /

@@ -191,6 +191,10 @@ pub struct ColorConfig {
     pub outline_max_saturation: i32,
     /// Region cleanup.
     pub min_region_area: u32,
+    /// Keep small high-contrast island details (eyes, dots) that region
+    /// cleanup would otherwise merge away, and rescue dark fill islands
+    /// (a grey eye patch with a black pupil) from the outline layer.
+    pub semantic_detail_protection: bool,
     pub cleanup_area: u32,
     /// Pixels each fill is expanded into the outline / neighbouring
     /// fills before tracing, so fills tuck under the contour layer.
@@ -211,6 +215,7 @@ impl Default for ColorConfig {
             outline_threshold: 80,
             outline_max_saturation: 48,
             min_region_area: 40,
+            semantic_detail_protection: true,
             cleanup_area: 12,
             tuck_pixels: 3,
             mono: MonoConfig::default(),

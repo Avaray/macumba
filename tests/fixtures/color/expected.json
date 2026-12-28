@@ -5,12 +5,12 @@
  "files": [
   {
    "input": "stylo-flat_20261227-210808-34ce_a-bowl-of-ramen-with-chopsticks-and-an-egg-14_00001.png",
-   "svg_sha256": "6c941d650e7048e996d79fcf4f95566b25b0c499666644ed70e6145121d7c993",
-   "svg_bytes": 19247,
+   "svg_sha256": "0228f46c03ea660415e1699e9f85a11ea27c097d4b879c6fc258b6fa8d8bfe26",
+   "svg_bytes": 19254,
    "commands": 1399,
    "colors": 12,
-   "regions": 732,
-   "color_mae": 12.405
+   "regions": 733,
+   "color_mae": 12.4
   },
   {
    "input": "stylo-flat_20261227-213534-61a4_a-birthday-cake-with-pink-frosting-2_00001.png",
@@ -23,12 +23,12 @@
   },
   {
    "input": "stylo-flat_20261227-213534-61a4_a-black-and-white-panda-eating-green-bamboo-stalks-4_00001.png",
-   "svg_sha256": "929dd355397fe5405955e7a9e79c928f5542eaa6b7e67cbbde692e029ca7f86e",
-   "svg_bytes": 10995,
-   "commands": 778,
-   "colors": 6,
-   "regions": 812,
-   "color_mae": 16.755
+   "svg_sha256": "6820a46add59328d02faaaac9f77daa97aa5fb1b95e7ec9a03e62effdfb53a9e",
+   "svg_bytes": 20149,
+   "commands": 1675,
+   "colors": 9,
+   "regions": 651,
+   "color_mae": 7.401
   },
   {
    "input": "stylo-flat_20261227-213534-61a4_a-hot-air-balloon-with-red-3_00001.png",
@@ -41,12 +41,12 @@
   },
   {
    "input": "stylo-flat_20261227-213534-61a4_a-paint-roller-with-mint-green-paint-and-drips-beside-an-ope-4_00001.png",
-   "svg_sha256": "bba5e185fc82e6f45360d6a2c6e2a1314f9de5a66333df1a5fe7a84e3dbd8e70",
-   "svg_bytes": 15272,
-   "commands": 1150,
+   "svg_sha256": "f132014f41e917495531c4a69a8ab6532900a1242571ee41fe40963424b3da27",
+   "svg_bytes": 15294,
+   "commands": 1142,
    "colors": 11,
-   "regions": 630,
-   "color_mae": 10.929
+   "regions": 631,
+   "color_mae": 10.93
   },
   {
    "input": "stylo-flat_20261227-213534-61a4_a-tall-hamburger-with-lettuce-4_00001.png",
@@ -77,12 +77,12 @@
   },
   {
    "input": "stylo-flat_20261227-214247-8df0_a-snowman-with-a-carrot-nose_00001.png",
-   "svg_sha256": "ef68f9008f2681bb7f1418ef90d96080966f6171f0c309ea459da76fc6fc9cb0",
-   "svg_bytes": 22877,
-   "commands": 1648,
+   "svg_sha256": "30311f1cbb7892cbcc5056858f06c2f9258794178e3bc06f1c950322673a7063",
+   "svg_bytes": 22880,
+   "commands": 1660,
    "colors": 12,
-   "regions": 767,
-   "color_mae": 10.35
+   "regions": 768,
+   "color_mae": 10.348
   },
   {
    "input": "stylo-flat_20261227-214247-8df0_a-soccer-player-in-a-red-striped-jersey-kicking-a-black-and_00001.png",
@@ -104,12 +104,12 @@
   },
   {
    "input": "stylo-flat_20261227-214247-8df0_a-white-windmill-with-four-lattice-sails-in-a-green-field-wi-2_00001.png",
-   "svg_sha256": "37fe3d1e0eb83b891c93b3d26a683d5e343194d25381583b85531a1c46a5259a",
-   "svg_bytes": 23526,
-   "commands": 1915,
+   "svg_sha256": "c1914565b01d4445f0ff07b411f944793bd78c73723c6567330d9ca564fae8f4",
+   "svg_bytes": 23553,
+   "commands": 1919,
    "colors": 13,
-   "regions": 975,
-   "color_mae": 12.529
+   "regions": 976,
+   "color_mae": 12.533
   },
   {
    "input": "stylo-flat_20261227-214544-8d22_a-coral-reef-with-pink-and-orange-corals_00001.png",
@@ -122,12 +122,12 @@
   },
   {
    "input": "stylo-flat_20261227-214544-8d22_a-glass-jar-of-strawberry-jam-with-a-red-gingham-lid-and-str_00001.png",
-   "svg_sha256": "6faf3e2713df29da896a33a6971e981e0e70e987437e788aa3aa05747be60abd",
-   "svg_bytes": 27126,
-   "commands": 2497,
+   "svg_sha256": "134af810c19dfd77528a27926b9b347a302ef50955a4c3802013da2c6bd8438b",
+   "svg_bytes": 27186,
+   "commands": 2506,
    "colors": 11,
-   "regions": 591,
-   "color_mae": 12.904
+   "regions": 592,
+   "color_mae": 12.9
   },
   {
    "input": "stylo-flat_20261227-214544-8d22_a-knight-in-silver-armor-with-a-red-plume-helmet-holding-a-s_00001.png",
@@ -149,30 +149,30 @@
   },
   {
    "input": "stylo-flat_20261227-214544-8d22_a-smartwatch-with-a-teal-strap-showing-a-heart-rate-line-and-2_00001.png",
-   "svg_sha256": "0aebf7d7054f26b350bfdf3a527b03a1b84f17170c993fcf843749aef7e819a7",
-   "svg_bytes": 12384,
-   "commands": 1050,
-   "colors": 12,
-   "regions": 431,
-   "color_mae": 25.545
+   "svg_sha256": "2b52f0c383bb7ea707a70e127aee76a5e90c10258e1ac4fe3d7e4cb37df1134b",
+   "svg_bytes": 11611,
+   "commands": 979,
+   "colors": 11,
+   "regions": 290,
+   "color_mae": 9.338
   },
   {
    "input": "stylo-flat_20261227-214544-8d22_a-tiny-treehouse-in-a-big-oak-tree-with-a-rope-ladder-2_00001.png",
-   "svg_sha256": "47c3fc100d28ac41828e4112790279794f2c801fb878b7fcc7ffef45530a369d",
-   "svg_bytes": 23229,
+   "svg_sha256": "76102d210a6640eec63dc2d893ae2845e6054a695a836198201ef198838d743f",
+   "svg_bytes": 23227,
    "commands": 1962,
    "colors": 11,
    "regions": 728,
-   "color_mae": 11.077
+   "color_mae": 11.083
   },
   {
    "input": "stylo-flat_20261227-214841-d09f_a-baker-in-a-tall-white-hat-holding-a-tray-of-golden-bread-l_00001.png",
-   "svg_sha256": "292af8835825f67824c5c0850c4a0270ec78c953f907f77a1fc04d9a0b59322e",
-   "svg_bytes": 14287,
+   "svg_sha256": "24fd107bb78724eea230909c095e251f4ab3af94a9ef96cdfd29fbbaa96ee1f4",
+   "svg_bytes": 14285,
    "commands": 1089,
    "colors": 11,
    "regions": 704,
-   "color_mae": 13.229
+   "color_mae": 13.241
   },
   {
    "input": "stylo-flat_20261227-214841-d09f_a-black-and-white-penguin-wearing-a-blue-striped-scarf-and-o-2_00001.png",
@@ -203,12 +203,12 @@
   },
   {
    "input": "stylo-flat_20261227-214841-d09f_a-bowl-of-ramen-with-wavy-noodles-lifted-by-chopsticks_00001.png",
-   "svg_sha256": "12d8f64657ec5af712f7052aa8b0a21218ee00e045827a238efd667dea9500b8",
-   "svg_bytes": 26283,
-   "commands": 2078,
+   "svg_sha256": "2bc8028b4ab8fa4782abe4457a0bb9a4282b2f0334ec369c435234ba1f8335b7",
+   "svg_bytes": 26339,
+   "commands": 2084,
    "colors": 12,
-   "regions": 682,
-   "color_mae": 18.986
+   "regions": 683,
+   "color_mae": 19.023
   },
   {
    "input": "stylo-flat_20261227-214841-d09f_a-boxer-with-red-gloves-and-a-championship-belt-raising-both-2_00001.png",
@@ -266,21 +266,21 @@
   },
   {
    "input": "stylo-flat_20261227-214841-d09f_a-flying-carpet-with-red-and-gold-patterns-carrying-a-teapot-2_00001.png",
-   "svg_sha256": "7c4be6f2a989fb63a2aef6ec2b87ae928180c1778b8290f4640768bfe6421d73",
+   "svg_sha256": "3d2c6914ba5ba0590f31d5bf920e2d185690cba4f9a579502992b873f80b3aa6",
    "svg_bytes": 22515,
    "commands": 1652,
    "colors": 11,
    "regions": 1327,
-   "color_mae": 14.348
+   "color_mae": 14.351
   },
   {
    "input": "stylo-flat_20261227-214841-d09f_a-garden-shovel-stuck-in-brown-soil-beside-a-small-green-spr-2_00001.png",
-   "svg_sha256": "c42b88e3ab5f8278405450139489cc29e096ca1aaa5dacc942033f309e127e17",
-   "svg_bytes": 14281,
-   "commands": 1108,
+   "svg_sha256": "09e63a58a1d593f9670962ec1f270bad65f9b7631b355ee50e961990f27b32ff",
+   "svg_bytes": 14289,
+   "commands": 1109,
    "colors": 13,
-   "regions": 514,
-   "color_mae": 8.417
+   "regions": 515,
+   "color_mae": 8.419
   },
   {
    "input": "stylo-flat_20261227-214841-d09f_a-gardener-in-green-overalls-watering-a-tall-sunflower-with-2_00001.png",
@@ -302,30 +302,30 @@
   },
   {
    "input": "stylo-flat_20261227-214841-d09f_a-green-market-stall-with-a-striped-canopy-and-crates-of-col_00001.png",
-   "svg_sha256": "50996ba77db18d2b35edd2d367332d9c4c1a3d8491b56e7e1aa7f507dd8424ff",
-   "svg_bytes": 21241,
-   "commands": 2013,
+   "svg_sha256": "8493cae2a4e8848f565c8ae7981623c476ad2b89c0401b39c966f2ab06b2da1b",
+   "svg_bytes": 21397,
+   "commands": 2034,
    "colors": 14,
-   "regions": 311,
-   "color_mae": 13.33
+   "regions": 314,
+   "color_mae": 13.326
   },
   {
    "input": "stylo-flat_20261227-214841-d09f_a-green-tree-with-round-canopy-full-of-red-apples-and-a-swin-2_00001.png",
-   "svg_sha256": "5a2b9efc17992053b9ef0e2b20a0ef42d689100c61af263492d7459353ec6bb0",
-   "svg_bytes": 22808,
-   "commands": 1769,
+   "svg_sha256": "6cc971839e34af26c67bfb7666523a884d39149018bff29fed7229f24d5c9875",
+   "svg_bytes": 22869,
+   "commands": 1772,
    "colors": 12,
-   "regions": 657,
-   "color_mae": 9.21
+   "regions": 658,
+   "color_mae": 9.228
   },
   {
    "input": "stylo-flat_20261227-214841-d09f_a-green-turtle-with-a-patterned-brown-shell-walking-on-green-2_00001.png",
-   "svg_sha256": "dc930398eac3301d3ca2c899861be2fa5e060cf18d4ee9b886db58efd1080e5e",
-   "svg_bytes": 14369,
-   "commands": 1083,
+   "svg_sha256": "57de3e0aed6868f30837e9f75c652b2056036ea0475fa47a421a27d2afa67146",
+   "svg_bytes": 14567,
+   "commands": 1076,
    "colors": 10,
-   "regions": 487,
-   "color_mae": 8.16
+   "regions": 488,
+   "color_mae": 8.196
   },
   {
    "input": "stylo-flat_20261227-214841-d09f_a-happy-orange-cat-with-darker-stripes-sitting-and-waving-on_00001.png",
@@ -356,12 +356,12 @@
   },
   {
    "input": "stylo-flat_20261227-214841-d09f_a-mail-carrier-in-a-blue-uniform-riding-a-bicycle-with-a-big-2_00001.png",
-   "svg_sha256": "4aecaebfca20bba9c08347962d5623b2217c177cbcb1cbfc6f09bb4e9bc717e1",
-   "svg_bytes": 25232,
-   "commands": 1935,
+   "svg_sha256": "561c147c24ec5924e900f18c1127271b2215f8de96d8a14c72e26cdee86e230b",
+   "svg_bytes": 25281,
+   "commands": 1940,
    "colors": 12,
-   "regions": 1200,
-   "color_mae": 14.419
+   "regions": 1201,
+   "color_mae": 14.407
   },
   {
    "input": "stylo-flat_20261227-214841-d09f_a-painter-in-a-blue-beret-holding-a-palette-with-colorful-pa_00001.png",
@@ -419,12 +419,12 @@
   },
   {
    "input": "stylo-flat_20261227-214841-d09f_a-red-barn-with-white-cross-braced-doors-2_00001.png",
-   "svg_sha256": "32f20d7ae2c8fe37a4ae71f3be9007ea4aac3d4d1a873837b422012ccc4b1f5b",
+   "svg_sha256": "010cb86e8bed5df3b32be09f1e03c74d435edb5e8597f4a5f629f1890b283513",
    "svg_bytes": 15744,
    "commands": 1445,
    "colors": 11,
    "regions": 483,
-   "color_mae": 14.563
+   "color_mae": 14.562
   },
   {
    "input": "stylo-flat_20261227-214841-d09f_a-red-fire-extinguisher-with-a-black-hose-2_00001.png",
@@ -437,48 +437,48 @@
   },
   {
    "input": "stylo-flat_20261227-214841-d09f_a-small-red-airplane-with-white-wings-and-a-spinning-propell-2_00001.png",
-   "svg_sha256": "d6a30c3a8f1cf49ef8dfc7d08401af659a57832b8bdfb73e79724debade8a1ac",
+   "svg_sha256": "1009c13b46b81dcc968f2c746cf05ab0b9c07cfab2558706e8d413e87b0275af",
    "svg_bytes": 15737,
    "commands": 1084,
    "colors": 11,
    "regions": 1095,
-   "color_mae": 12.041
+   "color_mae": 12.027
   },
   {
    "input": "stylo-flat_20261227-214841-d09f_a-small-red-airplane-with-white-wings-and-a-spinning-propell_00001.png",
-   "svg_sha256": "d6a30c3a8f1cf49ef8dfc7d08401af659a57832b8bdfb73e79724debade8a1ac",
+   "svg_sha256": "1009c13b46b81dcc968f2c746cf05ab0b9c07cfab2558706e8d413e87b0275af",
    "svg_bytes": 15737,
    "commands": 1084,
    "colors": 11,
    "regions": 1095,
-   "color_mae": 12.041
+   "color_mae": 12.027
   },
   {
    "input": "stylo-flat_20261227-214841-d09f_a-smiling-yellow-sun-with-triangular-rays-wearing-sunglasses_00001.png",
-   "svg_sha256": "f764344a931d3a259981ee294b0ea4f64e7d2c574edfcf85ae4b1bd419f1c2d6",
-   "svg_bytes": 11755,
-   "commands": 762,
-   "colors": 10,
-   "regions": 926,
-   "color_mae": 11.234
+   "svg_sha256": "d47c1f63b89eb2ce9eb6ad8902989bfb13cd46e02dcf2e4333487a1ea115a4dd",
+   "svg_bytes": 14185,
+   "commands": 1038,
+   "colors": 11,
+   "regions": 861,
+   "color_mae": 8.411
   },
   {
    "input": "stylo-flat_20261227-214841-d09f_a-stack-of-pancakes-with-melting-butter-2_00001.png",
-   "svg_sha256": "0ed480f9a590667c5f03e7c5a6206fd17d422117bc45f0a3d11d18220f843ce1",
-   "svg_bytes": 16470,
-   "commands": 1211,
-   "colors": 12,
-   "regions": 481,
-   "color_mae": 11.502
+   "svg_sha256": "1530209ed2c5943db6315c2040bc0825c392f26d32c3a6422b450355475f5a46",
+   "svg_bytes": 16565,
+   "commands": 1214,
+   "colors": 13,
+   "regions": 482,
+   "color_mae": 11.497
   },
   {
    "input": "stylo-flat_20261227-214841-d09f_a-stone-castle-with-two-towers-2_00001.png",
-   "svg_sha256": "53b102d156eaac20f28edb00e6d1e87832f10d7261c8d9e110adeb301bad4f22",
-   "svg_bytes": 20428,
-   "commands": 1905,
+   "svg_sha256": "41548b85bb233151e86325781ff94c005d697e7abcb882baa60826d35a6841ef",
+   "svg_bytes": 20481,
+   "commands": 1911,
    "colors": 12,
-   "regions": 448,
-   "color_mae": 13.251
+   "regions": 449,
+   "color_mae": 13.255
   },
   {
    "input": "stylo-flat_20261227-214841-d09f_a-teal-backpack-with-brown-straps-2_00001.png",
@@ -491,12 +491,12 @@
   },
   {
    "input": "stylo-flat_20261227-214841-d09f_a-treasure-chest-overflowing-with-gold-coins-2_00001.png",
-   "svg_sha256": "b7ab8d2dd47d1a81a9f14b4db9a5310470c0d1ee123034034b0799a3e645b316",
+   "svg_sha256": "8f33364fc81dd81d4556608fc226d35d4cfcd8166864536899f73aaa842ee7ee",
    "svg_bytes": 25846,
    "commands": 2196,
    "colors": 12,
    "regions": 416,
-   "color_mae": 12.439
+   "color_mae": 12.436
   },
   {
    "input": "stylo-flat_20261227-214841-d09f_a-volcano-with-grey-slopes-erupting-orange-lava-streams_00001.png",
@@ -518,12 +518,12 @@
   },
   {
    "input": "stylo-flat_20261227-214841-d09f_a-white-windmill-with-four-lattice-sails-in-a-green-field-wi-2_00001.png",
-   "svg_sha256": "2ae588c11a3eef7ed5f8bd78e322a873aa4e1872440fa0d9e520ab1c8398902e",
-   "svg_bytes": 23781,
-   "commands": 2030,
+   "svg_sha256": "61157afa419adfe8925ae46200675ed6f2017dd84e4d338411ac0988c9b16de9",
+   "svg_bytes": 23870,
+   "commands": 2038,
    "colors": 13,
-   "regions": 941,
-   "color_mae": 12.451
+   "regions": 943,
+   "color_mae": 12.454
   },
   {
    "input": "stylo-flat_20261227-214841-d09f_a-wizard-in-a-purple-star-patterned-robe-and-pointed-hat-hol-2_00001.png",

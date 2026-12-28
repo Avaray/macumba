@@ -246,9 +246,12 @@ fn merge_small_regions(
     label_map: &mut [i32],
     w: usize,
     h: usize,
-    color_count: usize,
+    palette: &[Rgb],
     min_area: usize,
-) -> usize {
+    protect_details: bool,
+) -> (usize, usize) {
+    let color_count = palette.len();
+    let mut protected = 0usize;
     for _pass in 0..3 {
         let mut changed = false;
         for color in 0..color_count {
@@ -274,6 +277,8 @@ fn merge_small_regions(
                 let indices = &grouped[component];
                 let mut counts = vec![0usize; color_count];
                 let mut any = false;
+                let mut outline_neighbours = 0usize;
+                let mut border_neighbours = 0usize;
                 for &index in indices {
                     let (y, x) = (index / w, index % w);
                     for (dy, dx) in [(1isize, 0isize), (-1, 0), (0, 1), (0, -1)] {
@@ -283,6 +288,12 @@ fn merge_small_regions(
                             continue;
                         }
                         let value = label_map[ny as usize * w + nx as usize];
+                        if value != color as i32 {
+                            border_neighbours += 1;
+                            if value == -2 {
+                                outline_neighbours += 1;
+                            }
+                        }
                         if value >= 0 && value != color as i32 {
                             counts[value as usize] += 1;
                             any = true;
@@ -295,6 +306,35 @@ fn merge_small_regions(
                     for (index, &count) in counts.iter().enumerate().skip(1) {
                         if count > counts[target] {
                             target = index;
+                        }
+                    }
+                    // Semantic detail protection: a small island mostly
+                    // surrounded by outline, or by one strongly
+                    // contrasting fill color, is an eye/dot detail, not
+                    // quantization noise. Keep it.
+                    // Compactness separates an eye/dot from a thin
+                    // shading fragment hugging the outline.
+                    let (mut min_x, mut min_y, mut max_x, mut max_y) =
+                        (usize::MAX, usize::MAX, 0usize, 0usize);
+                    for &index in indices {
+                        min_x = min_x.min(index % w);
+                        max_x = max_x.max(index % w);
+                        min_y = min_y.min(index / w);
+                        max_y = max_y.max(index / w);
+                    }
+                    let bbox_w = max_x - min_x + 1;
+                    let bbox_h = max_y - min_y + 1;
+                    let compact =
+                        bbox_w.min(bbox_h) >= 3 && area as f64 / (bbox_w * bbox_h) as f64 >= 0.45;
+                    if protect_details && area >= 8 && compact && border_neighbours > 0 {
+                        let outline_share = outline_neighbours as f64 / border_neighbours as f64;
+                        let dominant_share = counts[target] as f64 / border_neighbours as f64;
+                        let contrast = dist2(&palette[color], &palette[target]).sqrt();
+                        if outline_share >= 0.75
+                            || (area >= 8 && dominant_share >= 0.8 && contrast >= 100.0)
+                        {
+                            protected += 1;
+                            continue;
                         }
                     }
                     for &index in indices {
@@ -316,7 +356,122 @@ fn merge_small_regions(
             regions += areas.len();
         }
     }
-    regions
+    (regions, protected)
+}
+
+/// Split a bimodal outline layer: flat graphics often pair a near-black
+/// contour with dark-grey fills (panda ears/arms/eye patches at
+/// brightness ~53 vs contour ~0). Both fall under the outline
+/// threshold and merge into one layer, erasing pupils and flattening
+/// dark fills. When the outline brightness histogram has a wide empty
+/// gap with substantial mass on both sides, pixels above the gap are
+/// fill, not contour. Continuous shading has no gap and is untouched.
+fn split_bimodal_outline(outline: &mut [bool], brightness: &[i32]) -> usize {
+    let values: Vec<i32> = outline
+        .iter()
+        .zip(brightness)
+        .filter(|(&is_outline, _)| is_outline)
+        .map(|(_, &value)| value)
+        .collect();
+    if values.len() < 200 {
+        return 0;
+    }
+    let mut histogram = [0usize; 256];
+    for &value in &values {
+        histogram[value.clamp(0, 255) as usize] += 1;
+    }
+    let total = values.len() as f64;
+    let sparse = (total * 0.001).max(2.0) as usize;
+    let (mut best_gap, mut best_split) = (0usize, None);
+    let mut run_start = None;
+    for (level, &count) in histogram.iter().enumerate().take(76).skip(10) {
+        if count <= sparse {
+            run_start.get_or_insert(level);
+        } else if let Some(start) = run_start.take() {
+            let gap = level - start;
+            let below: usize = histogram[..start].iter().sum();
+            let above: usize = histogram[level..].iter().sum();
+            if gap >= 8
+                && below as f64 >= total * 0.15
+                && above as f64 >= total * 0.15
+                && gap > best_gap
+            {
+                best_gap = gap;
+                best_split = Some((start + level) as i32 / 2);
+            }
+        }
+    }
+    let Some(split) = best_split else {
+        return 0;
+    };
+    let mut moved = 0usize;
+    for (is_outline, &value) in outline.iter_mut().zip(brightness) {
+        if *is_outline && value > split {
+            *is_outline = false;
+            moved += 1;
+        }
+    }
+    usize::from(moved > 0)
+}
+
+/// Rescue dark fill islands from the outline layer. An outline component
+/// that never touches the background is not contour: it is a dark fill
+/// island (a grey eye patch, a dark spot). When it also contains a much
+/// darker core (the black pupil inside the patch), the brighter part is
+/// fill and only the core stays outline; without this split both merge
+/// into one black layer and the eye disappears. Returns rescued count.
+fn rescue_dark_islands(
+    outline: &mut [bool],
+    foreground: &[bool],
+    brightness: &[i32],
+    w: usize,
+    h: usize,
+) -> usize {
+    let (labels, areas, _) = label_components(outline, w, h, true);
+    let mut rescued = 0usize;
+    for (component, &area) in areas.iter().enumerate() {
+        if area < 40 {
+            continue;
+        }
+        let label = (component + 1) as i32;
+        let indices: Vec<usize> = labels
+            .iter()
+            .enumerate()
+            .filter(|(_, &value)| value == label)
+            .map(|(index, _)| index)
+            .collect();
+        let touches_background = indices.iter().any(|&index| {
+            let (y, x) = (index / w, index % w);
+            [(1isize, 0isize), (-1, 0), (0, 1), (0, -1)]
+                .iter()
+                .any(|&(dy, dx)| {
+                    let ny = y as isize + dy;
+                    let nx = x as isize + dx;
+                    ny < 0
+                        || ny >= h as isize
+                        || nx < 0
+                        || nx >= w as isize
+                        || !foreground[ny as usize * w + nx as usize]
+                })
+        });
+        if touches_background {
+            continue;
+        }
+        let mut values: Vec<f64> = indices.iter().map(|&i| brightness[i] as f64).collect();
+        let darkest = values.iter().cloned().fold(f64::MAX, f64::min);
+        let median_brightness = median(&mut values);
+        if median_brightness - darkest < 25.0 || darkest > 40.0 {
+            continue;
+        }
+        let split = (median_brightness + darkest) / 2.0;
+        for &index in &indices {
+            if brightness[index] as f64 > split {
+                outline[index] = false;
+            }
+        }
+        rescued += 1;
+    }
+    rescued
 }
 
 fn dilate_into(mask: &[bool], allowed: &[bool], w: usize, h: usize, pixels: u32) -> Vec<bool> {
@@ -563,6 +718,14 @@ pub fn convert_color(image: &Image<'_>, config: &ColorConfig) -> Result<Output, 
     if outline.iter().filter(|&&o| o).count() as f64 > 0.65 * foreground_count as f64 {
         outline = vec![false; w * h];
     }
+    let mut protected_details = 0usize;
+    if config.semantic_detail_protection && config.outline_detection {
+        let brightness: Vec<i32> = (0..w * h)
+            .map(|index| *rgb_at(index).iter().max().expect("three channels") as i32)
+            .collect();
+        protected_details += split_bimodal_outline(&mut outline, &brightness);
+        protected_details += rescue_dark_islands(&mut outline, &foreground, &brightness, w, h);
+    }
     let fill: Vec<bool> = foreground
         .iter()
         .zip(&outline)
@@ -614,13 +777,15 @@ pub fn convert_color(image: &Image<'_>, config: &ColorConfig) -> Result<Output, 
             }
         }
     }
-    let region_count = merge_small_regions(
+    let (region_count, protected_regions) = merge_small_regions(
         &mut label_map,
         w,
         h,
-        palette.len(),
+        &palette,
         config.min_region_area as usize,
+        config.semantic_detail_protection,
     );
+    protected_details += protected_regions;
     let outline: Vec<bool> = label_map.iter().map(|&v| v == -2).collect();
     let outline_count = outline.iter().filter(|&&o| o).count();
 
@@ -869,7 +1034,7 @@ pub fn convert_color(image: &Image<'_>, config: &ColorConfig) -> Result<Output, 
         continuity_accepted_loops: 0,
         continuity_repairs: 0,
         fair_accepted_loops: 0,
-        protected_components: 0,
+        protected_components: protected_details,
         protected_holes: 0,
         median_thickness_px: 0.0,
         median_gap_px: 0.0,
