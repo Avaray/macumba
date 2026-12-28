@@ -436,15 +436,6 @@
    "color_mae": 13.512
   },
   {
-   "input": "stylo-flat_20261227-214841-d09f_a-small-red-airplane-with-white-wings-and-a-spinning-propell-2_00001.png",
-   "svg_sha256": "1009c13b46b81dcc968f2c746cf05ab0b9c07cfab2558706e8d413e87b0275af",
-   "svg_bytes": 15737,
-   "commands": 1084,
-   "colors": 11,
-   "regions": 1095,
-   "color_mae": 12.027
-  },
-  {
    "input": "stylo-flat_20261227-214841-d09f_a-small-red-airplane-with-white-wings-and-a-spinning-propell_00001.png",
    "svg_sha256": "1009c13b46b81dcc968f2c746cf05ab0b9c07cfab2558706e8d413e87b0275af",
    "svg_bytes": 15737,
