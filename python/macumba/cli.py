@@ -55,9 +55,9 @@ def build_parser() -> argparse.ArgumentParser:
                        help="fixed threshold 0-255, mono (default: Otsu)")
         p.add_argument("--max-colors", type=int, default=14,
                        help="palette size, color (default: 14)")
-        p.add_argument("--min-region-area", type=int, default=40,
+        p.add_argument("--min-region-area", type=int, default=100,
                        help="merge color regions smaller than n px, "
-                            "color (default: 40)")
+                            "color (default: 100)")
         p.add_argument("--no-smooth", action="store_true",
                        help="straight-line paths instead of cubic smoothing")
         p.add_argument("--preserve-framing", action="store_true",

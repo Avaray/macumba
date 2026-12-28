@@ -214,7 +214,7 @@ impl Default for ColorConfig {
             outline_detection: true,
             outline_threshold: 80,
             outline_max_saturation: 48,
-            min_region_area: 40,
+            min_region_area: 100,
             semantic_detail_protection: true,
             cleanup_area: 12,
             tuck_pixels: 3,

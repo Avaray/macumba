@@ -32,7 +32,7 @@ OPTIONS:
         --max-colors <n>     Palette size, color (default: 14)
         --min-region-area <n>
                              Merge color regions smaller than n px,
-                             color (default: 40)
+                             color (default: 100)
         --no-smooth          Straight-line paths instead of cubic smoothing
         --preserve-framing   Keep original composition; no bbox crop/safe zone
         --duotone            Duotone mono: tinted fill + solid contour layers
