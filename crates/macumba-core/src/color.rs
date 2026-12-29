@@ -608,9 +608,13 @@ fn smooth_loop(pts: &[Point], strength: f64) -> Vec<Point> {
             }
             gx /= wsum;
             gy /= wsum;
-            // Corner measure: heading change over a +-5 point window.
-            let a = at(-5);
-            let b = at(5);
+            // Corner measure: heading change over a +-9 point window.
+            // A narrow window reads the pixel staircase itself as
+            // corners and blocks smoothing exactly where the boundary
+            // is frayed (Potrace/VTracer detect corners on the
+            // simplified polygon, not the raw staircase).
+            let a = at(-9);
+            let b = at(9);
             let v1 = (pts[i].0 - a.0, pts[i].1 - a.1);
             let v2 = (b.0 - pts[i].0, b.1 - pts[i].1);
             let (l1, l2) = (
@@ -625,7 +629,7 @@ fn smooth_loop(pts: &[Point], strength: f64) -> Vec<Point> {
             let corner = ((0.85 - cos) / 0.85).clamp(0.0, 1.0);
             // Cap at 1: alpha above 1 overshoots the Gaussian mean and
             // serrates the boundary instead of smoothing it.
-            let alpha = (strength * thin * (1.0 - 0.85 * corner)).min(1.0);
+            let alpha = (strength * thin * (1.0 - 0.6 * corner)).min(1.0);
             (
                 pts[i].0 + alpha * (gx - pts[i].0),
                 pts[i].1 + alpha * (gy - pts[i].1),
@@ -1756,6 +1760,33 @@ pub fn convert_color(image: &Image<'_>, config: &ColorConfig) -> Result<Output, 
                 mosaic_label[index] = -2;
             }
         }
+        // Mode filter over the whole partition (VTracer-style cluster
+        // cleanup): antialiased fringe classification leaves 1-2 px
+        // teeth on silhouette boundaries that no curve fit can hide.
+        {
+            let src = mosaic_label.clone();
+            for y in 1..h - 1 {
+                for x in 1..w - 1 {
+                    let index = y * w + x;
+                    let mut counts: Vec<(i32, usize)> = Vec::new();
+                    for dy in -1isize..=1 {
+                        for dx in -1isize..=1 {
+                            let v =
+                                src[(y as isize + dy) as usize * w + (x as isize + dx) as usize];
+                            if let Some(entry) = counts.iter_mut().find(|e| e.0 == v) {
+                                entry.1 += 1;
+                            } else {
+                                counts.push((v, 1));
+                            }
+                        }
+                    }
+                    counts.sort_by_key(|e| std::cmp::Reverse(e.1));
+                    if counts[0].1 >= 6 {
+                        mosaic_label[index] = counts[0].0;
+                    }
+                }
+            }
+        }
         let outline_color = if outline_count > 0 {
             let mut channels: [Vec<f64>; 3] = [Vec::new(), Vec::new(), Vec::new()];
             for (index, &is_outline) in outline.iter().enumerate() {
@@ -2231,8 +2262,8 @@ fn smooth_open_chain(pts: &[Point]) -> Vec<Point> {
             }
             gx /= wsum;
             gy /= wsum;
-            let a = pts[i.saturating_sub(4)];
-            let b = pts[(i + 4).min(n - 1)];
+            let a = pts[i.saturating_sub(9)];
+            let b = pts[(i + 9).min(n - 1)];
             let v1 = (pts[i].0 - a.0, pts[i].1 - a.1);
             let v2 = (b.0 - pts[i].0, b.1 - pts[i].1);
             let len = (v1.0 * v1.0 + v1.1 * v1.1).sqrt() * (v2.0 * v2.0 + v2.1 * v2.1).sqrt();
@@ -2243,7 +2274,7 @@ fn smooth_open_chain(pts: &[Point]) -> Vec<Point> {
             };
             let corner = ((0.85 - cos) / 0.85).clamp(0.0, 1.0);
             let taper = (i.min(n - 1 - i) as f64 / 6.0).min(1.0);
-            let alpha = taper * (1.0 - 0.85 * corner);
+            let alpha = taper * (1.0 - 0.6 * corner);
             (
                 pts[i].0 + alpha * (gx - pts[i].0),
                 pts[i].1 + alpha * (gy - pts[i].1),
@@ -2346,10 +2377,11 @@ fn fit_span_recursive(pts: &[Point], tolerance: f64, depth: usize, out: &mut Vec
         out.push(segment);
         return;
     }
-    let tangent0 = unit((pts[1].0 - pts[0].0, pts[1].1 - pts[0].1));
+    let k = (pts.len() / 4).clamp(2, 6);
+    let tangent0 = unit((pts[k].0 - pts[0].0, pts[k].1 - pts[0].1));
     let tangent1 = unit((
-        pts[pts.len() - 2].0 - pts[pts.len() - 1].0,
-        pts[pts.len() - 2].1 - pts[pts.len() - 1].1,
+        pts[pts.len() - 1 - k].0 - pts[pts.len() - 1].0,
+        pts[pts.len() - 1 - k].1 - pts[pts.len() - 1].1,
     ));
     let (segment, worst, worst_index) = fit_cubic_span(pts, tangent0, tangent1);
     if worst <= tolerance || depth >= 10 || worst_index == 0 || worst_index >= pts.len() - 1 {
@@ -2412,7 +2444,7 @@ fn fit_open_chain(raw: &[Point]) -> (Point, Vec<crate::Segment>) {
     splits.push(pts.len() - 1);
     let mut segments = Vec::new();
     for pair in splits.windows(2) {
-        fit_span_recursive(&pts[pair[0]..=pair[1]], 1.3, 0, &mut segments);
+        fit_span_recursive(&pts[pair[0]..=pair[1]], 0.6, 0, &mut segments);
     }
     (start, segments)
 }
