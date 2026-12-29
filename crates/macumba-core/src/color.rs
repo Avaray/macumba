@@ -260,7 +260,7 @@ fn merge_small_regions(
                 continue;
             }
             let (components, areas, _) = label_components(&mask, w, h, true);
-            if !areas.iter().any(|&area| area < min_area) {
+            if !areas.iter().any(|&area| area < min_area * 4) {
                 continue;
             }
             // Coordinates grouped by component, row-major within each.
@@ -271,7 +271,7 @@ fn merge_small_regions(
                 }
             }
             for (component, &area) in areas.iter().enumerate() {
-                if area >= min_area {
+                if area >= min_area * 4 {
                     continue;
                 }
                 let indices = &grouped[component];
@@ -326,6 +326,27 @@ fn merge_small_regions(
                     let bbox_h = max_y - min_y + 1;
                     let compact =
                         bbox_w.min(bbox_h) >= 3 && area as f64 / (bbox_w * bbox_h) as f64 >= 0.45;
+                    // Fringe strips along the contour can exceed
+                    // min_area (a long antialiased edge quantizes to
+                    // one dark strip, panda hand 128-230 px) and then
+                    // peek out from under the outline as shards.
+                    // A thin, non-compact, dark component whose border
+                    // is mostly outline/background is fringe at any
+                    // size up to the cap; absorb it into the outline.
+                    let fringe_brightness_pre =
+                        palette[color].iter().cloned().fold(0.0f64, f64::max);
+                    let outline_share_pre = if border_neighbours > 0 {
+                        outline_neighbours as f64 / border_neighbours as f64
+                    } else {
+                        0.0
+                    };
+                    let fringe_strip = area >= min_area
+                        && !compact
+                        && fringe_brightness_pre <= 110.0
+                        && outline_share_pre >= 0.35;
+                    if area >= min_area && !fringe_strip {
+                        continue;
+                    }
                     if protect_details && area >= 8 && compact && border_neighbours > 0 {
                         let outline_share = outline_neighbours as f64 / border_neighbours as f64;
                         let dominant_share = counts[target] as f64 / border_neighbours as f64;
@@ -345,7 +366,9 @@ fn merge_small_regions(
                     // outline they fringe; isolated specks with no
                     // outline neighbour are background noise.
                     let fringe_brightness = palette[color].iter().cloned().fold(0.0f64, f64::max);
-                    let new_label = if any {
+                    let new_label = if fringe_strip {
+                        -2
+                    } else if any {
                         target as i32
                     } else if outline_neighbours > 0 && fringe_brightness <= 110.0 {
                         -2
@@ -930,7 +953,7 @@ fn line_candidate(points: &[Point]) -> Option<(crate::Segment, f64)> {
     // a stricter gate leaves that wobble as a visible arc/step.
     let axis_aligned = line_dir.0.abs() > 0.998 || line_dir.1.abs() > 0.998;
     let (rms_gate, max_gate) = if axis_aligned && length >= 40.0 {
-        (0.7, 1.6)
+        (0.2, 0.5)
     } else {
         (0.18, 0.5)
     };
@@ -1251,13 +1274,16 @@ fn majority_mask(mask: &[bool], w: usize, h: usize) -> Vec<bool> {
 }
 
 /// How one mask is traced: cleanup, loop smoothing strength, and
-/// whether majority+closing morphology runs first (fills yes, the
-/// outline no — it bridges narrow gaps and thins the contour).
+/// whether majority+closing morphology runs first (fills yes; the
+/// outline gets the majority filter alone — closing bridges narrow
+/// gaps and thins the contour, majority only removes the one-pixel
+/// protrusions absorbed fringe leaves on the outline mask).
 struct TraceOptions<'a> {
     mono_config: &'a MonoConfig,
     cleanup_area: u32,
     smooth_strength: f64,
     morphology: bool,
+    majority: bool,
     snap_axis: bool,
 }
 
@@ -1265,7 +1291,7 @@ struct TraceOptions<'a> {
 /// lighthouse band edge is straight in the source, but antialiased
 /// fringe absorption makes the traced boundary wobble by a pixel or
 /// two, which reads as a strange arc at zoom (penguin feet). A run
-/// of at least 44 units whose cross-axis range stays within 1.4
+/// of at least 44 units whose cross-axis range stays within 0.5
 /// units while travelling monotonically is straightened to its
 /// median cross-axis coordinate; genuinely curved boundaries exceed
 /// the range quickly and are untouched.
@@ -1301,7 +1327,7 @@ fn snap_axis_runs(pts: &mut [Point]) {
                     }
                 }
                 let c = coord(next);
-                if hi.max(c) - lo.min(c) > 1.4 {
+                if hi.max(c) - lo.min(c) > 0.5 {
                     break;
                 }
                 lo = lo.min(c);
@@ -1385,6 +1411,9 @@ fn trace_mask_inner(
         cleaned = clean_mask(mask, w, h, cleanup_area, (cleanup_area / 2).max(4), true).0;
         if options.morphology {
             closed = close_mask(&majority_mask(&cleaned, w, h), w, h);
+            &closed
+        } else if options.majority {
+            closed = majority_mask(&cleaned, w, h);
             &closed
         } else {
             &cleaned
@@ -1766,6 +1795,7 @@ pub fn convert_color(image: &Image<'_>, config: &ColorConfig) -> Result<Output, 
                 cleanup_area: config.cleanup_area,
                 smooth_strength: 1.0,
                 morphology: true,
+                majority: false,
                 snap_axis: false,
             },
         );
@@ -1798,11 +1828,14 @@ pub fn convert_color(image: &Image<'_>, config: &ColorConfig) -> Result<Output, 
             median(&mut channels[2]),
         ];
         outline_color = Some(hex(&median_color));
-        // The outline carries the drawing: trace it tighter than fills
-        // so its outer edge does not wobble (panda arms).
+        // The outline carries the drawing. Tracing it tighter than
+        // fills made its outer edge follow the mask staircase and
+        // absorbed-fringe wobble (frayed panda arms); a looser
+        // deviation plus strong loop smoothing keeps the contour a
+        // smooth curve.
         let outline_mono = {
             let mut c = mono_config.clone();
-            c.optimal_curve_deviation = 0.2;
+            c.optimal_curve_deviation = 0.8;
             c
         };
         let (path, segments, polygons) = trace_mask(
@@ -1813,8 +1846,9 @@ pub fn convert_color(image: &Image<'_>, config: &ColorConfig) -> Result<Output, 
             &TraceOptions {
                 mono_config: &outline_mono,
                 cleanup_area: config.cleanup_area,
-                smooth_strength: 1.8,
+                smooth_strength: 4.0,
                 morphology: false,
+                majority: true,
                 snap_axis: true,
             },
         );
@@ -1851,6 +1885,7 @@ pub fn convert_color(image: &Image<'_>, config: &ColorConfig) -> Result<Output, 
             cleanup_area: 0,
             smooth_strength: 1.0,
             morphology: false,
+            majority: false,
             snap_axis: false,
         },
     );
