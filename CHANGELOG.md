@@ -8,6 +8,7 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
+- `docs/comparison.md` tables now show 512x512 PNG previews (`*-preview.png` in `docs/images/mono/` and `docs/images/color/`, white background) instead of the SVGs directly, because the GitHub mobile app ignores HTML sizing on SVG images and showed macumba larger than the other columns; clicking a preview opens the SVG.
 - `docs/comparison.md` example images now all display at identical dimensions (every docs SVG normalized to intrinsic 512x512 with `viewBox="0 0 512 512"`, every table image 170x170), and the color comparison gains a Potrace column (black-and-white silhouette of the same five graphics, with size/commands/IoU statistics).
 - `docs/comparison.md` examples now keep the source framing (`--preserve-framing`) so macumba, Potrace and VTracer line up with the source PNGs, with directly comparable IoU; a color comparison on the same five flat graphics adds VTracer (poster preset) results and per-graphic size/commands/IoU/MAE statistics (Potrace is black-and-white only).
 - `docs/comparison.md` mono examples now include Potrace and VTracer results on the same five graphics (images, per-graphic size/commands/IoU and medians), and all example SVGs in `docs/images/` carry a white background (black fill for Mono) so they stay visible on GitHub's dark theme; presentation only, engine output unchanged.
