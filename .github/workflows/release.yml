@@ -132,13 +132,30 @@ jobs:
           - os: ubuntu-24.04-arm
             target: aarch64-unknown-linux-gnu
             asset: macumba-linux-arm64
-          # macOS binaries temporarily disabled: runner capacity
+          # DISABLED while macumba is under active development:
+          # extra binaries lengthen every release (macOS runner
+          # queues especially). To enable, uncomment the entries
+          # below; no other changes needed.
+          #
+          # macOS binaries (also uncomment the macOS wheels in the
+          # pypi-wheels job):
           # - os: macos-latest
           #   target: aarch64-apple-darwin
           #   asset: macumba-macos-arm64
           # - os: macos-latest
           #   target: x86_64-apple-darwin
           #   asset: macumba-macos-amd64
+          #
+          # Static musl Linux binaries: run on any distribution of
+          # the architecture (Alpine, old glibc), no dependencies.
+          # - os: ubuntu-latest
+          #   target: x86_64-unknown-linux-musl
+          #   asset: macumba-linux-amd64-musl
+          #   cross: zigbuild
+          # - os: ubuntu-latest
+          #   target: aarch64-unknown-linux-musl
+          #   asset: macumba-linux-arm64-musl
+          #   cross: zigbuild
           - os: windows-latest
             target: x86_64-pc-windows-msvc
             asset: macumba-windows-amd64.exe
@@ -292,8 +309,10 @@ jobs:
             target: x86_64
           - os: ubuntu-24.04-arm
             target: aarch64
-          # macOS wheels temporarily disabled: macos-latest runner capacity
-          # blocked the 0.1.1 release for hours. Re-enable later:
+          # DISABLED while macumba is under active development:
+          # macos-latest runner queues blocked the 0.1.1 release
+          # for hours. To enable, uncomment below (together with
+          # the macOS binaries in the binaries job):
           # - os: macos-latest
           #   target: aarch64
           # - os: macos-latest
