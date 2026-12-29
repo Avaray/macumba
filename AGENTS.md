@@ -56,7 +56,12 @@ Rules for working on Macumba, modeled on the ime project practices.
   changelog section.
 - `workflow_dispatch` on the Release workflow is the manual recovery
   button: same idempotent check, publishes only what is still missing.
-- Trusted publishing everywhere (crates.io, PyPI, npm); no registry
-  tokens in secrets. macOS binaries and wheels are temporarily
+- Trusted publishing for the registries (crates.io, PyPI, npm); no
+  registry tokens in secrets. The GitHub Release and its tag are
+  created as Dawid, not the github-actions bot, using the
+  `RELEASE_PAT` repository secret: a fine-grained PAT scoped to
+  only this repository with Contents: Read and write. Without the
+  secret the GitHub Release job fails with a clear error. macOS
+  binaries and wheels are temporarily
   disabled in the workflow (runner capacity), entries commented out
   for easy restore.
