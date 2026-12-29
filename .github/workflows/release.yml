@@ -138,6 +138,17 @@ jobs:
           - os: windows-latest
             target: x86_64-pc-windows-msvc
             asset: macumba-windows-amd64.exe
+          # Windows on ARM (Surface, Snapdragon laptops), native runner.
+          - os: windows-11-arm
+            target: aarch64-pc-windows-msvc
+            asset: macumba-windows-arm64.exe
+          # 32-bit ARM Linux (Raspberry Pi OS 32-bit, older SBCs).
+          # musl + zigbuild: fully static, runs on old glibc systems
+          # where a gnu build from ubuntu-latest would not start.
+          - os: ubuntu-latest
+            target: armv7-unknown-linux-musleabihf
+            asset: macumba-linux-armv7
+            cross: zigbuild
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v7
@@ -147,7 +158,15 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           key: ${{ matrix.target }}
-      - run: cargo build --release --locked -p macumba --target ${{ matrix.target }}
+      - name: Install cargo-zigbuild
+        if: matrix.cross == 'zigbuild'
+        run: pip install ziglang cargo-zigbuild
+      - name: Build (native)
+        if: matrix.cross != 'zigbuild'
+        run: cargo build --release --locked -p macumba --target ${{ matrix.target }}
+      - name: Build (cross, static musl)
+        if: matrix.cross == 'zigbuild'
+        run: cargo zigbuild --release --locked -p macumba --target ${{ matrix.target }}
       - name: Package
         shell: bash
         run: |
@@ -204,7 +223,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ needs.check.outputs.version }}
-        run: gh release create "v$VERSION" dist/* --target "$GITHUB_SHA" --title "Macumba v$VERSION" --notes-file notes.md
+        run: gh release create "v$VERSION" dist/* --target "$GITHUB_SHA" --title "macumba v$VERSION" --notes-file notes.md
 
   crates:
     name: Publish crates.io
