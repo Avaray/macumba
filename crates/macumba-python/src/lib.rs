@@ -47,7 +47,7 @@ fn pythonize<'py>(py: Python<'py>, value: &serde_json::Value) -> PyResult<Bound<
 }
 
 /// Mono options shared by the RGBA and encoded-bytes entry points.
-#[derive(Clone, Copy)]
+#[derive(Clone)]
 struct MonoOptions {
     cleanup: u32,
     epsilon: f64,
@@ -61,6 +61,10 @@ struct MonoOptions {
     semantic_detail_protection: bool,
     compact_path: bool,
     preserve_framing: bool,
+    foreground: Option<String>,
+    background: Option<String>,
+    foreground_class: Option<String>,
+    background_class: Option<String>,
 }
 
 impl MonoOptions {
@@ -79,6 +83,10 @@ impl MonoOptions {
             semantic_detail_protection: self.semantic_detail_protection,
             compact_path: self.compact_path,
             preserve_framing: self.preserve_framing,
+            foreground: self.foreground.clone(),
+            background: self.background.clone(),
+            foreground_class: self.foreground_class.clone(),
+            background_class: self.background_class.clone(),
             ..MonoConfig::default()
         }
     }
@@ -169,7 +177,7 @@ fn decode(data: &[u8]) -> PyResult<(Vec<u8>, u32, u32)> {
 /// Convert a mono-pictogram RGBA raster to SVG.
 /// Returns {"svg": str, "report": dict}.
 #[pyfunction]
-#[pyo3(signature = (rgba, width, height, *, cleanup=12, epsilon=1.0, canvas=512, padding=0.0625, threshold=None, smooth=true, optimal_path=true, continuity=true, fair_curve=true, semantic_detail_protection=true, compact_path=true, preserve_framing=false))]
+#[pyo3(signature = (rgba, width, height, *, cleanup=12, epsilon=1.0, canvas=512, padding=0.0625, threshold=None, smooth=true, optimal_path=true, continuity=true, fair_curve=true, semantic_detail_protection=true, compact_path=true, preserve_framing=false, foreground=None, background=None, foreground_class=None, background_class=None))]
 #[allow(clippy::too_many_arguments)]
 fn convert_mono_py<'py>(
     py: Python<'py>,
@@ -188,6 +196,10 @@ fn convert_mono_py<'py>(
     semantic_detail_protection: bool,
     compact_path: bool,
     preserve_framing: bool,
+    foreground: Option<String>,
+    background: Option<String>,
+    foreground_class: Option<String>,
+    background_class: Option<String>,
 ) -> PyResult<Bound<'py, PyDict>> {
     run_mono(
         py,
@@ -207,6 +219,10 @@ fn convert_mono_py<'py>(
             semantic_detail_protection,
             compact_path,
             preserve_framing,
+            foreground,
+            background,
+            foreground_class,
+            background_class,
         },
     )
 }
@@ -250,7 +266,7 @@ fn convert_color_py<'py>(
 /// Decode PNG/JPEG/WebP bytes in Rust and convert with Mono.
 /// Used by the Python CLI so the wheel needs no Pillow dependency.
 #[pyfunction]
-#[pyo3(signature = (data, *, cleanup=12, epsilon=1.0, canvas=512, padding=0.0625, threshold=None, smooth=true, optimal_path=true, continuity=true, fair_curve=true, semantic_detail_protection=true, compact_path=true, preserve_framing=false))]
+#[pyo3(signature = (data, *, cleanup=12, epsilon=1.0, canvas=512, padding=0.0625, threshold=None, smooth=true, optimal_path=true, continuity=true, fair_curve=true, semantic_detail_protection=true, compact_path=true, preserve_framing=false, foreground=None, background=None, foreground_class=None, background_class=None))]
 #[allow(clippy::too_many_arguments)]
 fn convert_mono_bytes_py<'py>(
     py: Python<'py>,
@@ -267,6 +283,10 @@ fn convert_mono_bytes_py<'py>(
     semantic_detail_protection: bool,
     compact_path: bool,
     preserve_framing: bool,
+    foreground: Option<String>,
+    background: Option<String>,
+    foreground_class: Option<String>,
+    background_class: Option<String>,
 ) -> PyResult<Bound<'py, PyDict>> {
     let (rgba, width, height) = decode(data)?;
     run_mono(
@@ -287,6 +307,10 @@ fn convert_mono_bytes_py<'py>(
             semantic_detail_protection,
             compact_path,
             preserve_framing,
+            foreground,
+            background,
+            foreground_class,
+            background_class,
         },
     )
 }

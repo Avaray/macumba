@@ -62,6 +62,18 @@ def build_parser() -> argparse.ArgumentParser:
                        help="straight-line paths instead of cubic smoothing")
         p.add_argument("--preserve-framing", action="store_true",
                        help="keep original composition; no bbox crop/safe zone")
+        p.add_argument("--foreground", default=None,
+                       help="mono silhouette color, any CSS color "
+                            "(default: currentColor)")
+        p.add_argument("--background", default=None,
+                       help="mono background color, any CSS color "
+                            "(default: transparent)")
+        p.add_argument("--foreground-class", default=None,
+                       help="mono silhouette CSS class, e.g. Tailwind "
+                            "text-gray-950")
+        p.add_argument("--background-class", default=None,
+                       help="mono background CSS class, e.g. Tailwind "
+                            "fill-gray-50")
         p.add_argument("--fail-fast", action="store_true",
                        help="stop after the first conversion error")
         p.add_argument("-q", "--quiet", action="store_true",
@@ -98,6 +110,10 @@ def convert_file(path: Path, args: argparse.Namespace) -> dict:
                 threshold=args.threshold,
                 smooth=not args.no_smooth,
                 preserve_framing=args.preserve_framing,
+                foreground=args.foreground,
+                background=args.background,
+                foreground_class=args.foreground_class,
+                background_class=args.background_class,
             )
         else:
             out = convert_color_bytes(

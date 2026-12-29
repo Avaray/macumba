@@ -49,6 +49,10 @@ export interface MonoConfig {
   intentDpCurvatureWeight?: number;
   intentDpCoverage?: boolean;
   collectionPrior?: [number, number] | null;
+  foreground?: string | null;
+  background?: string | null;
+  foregroundClass?: string | null;
+  backgroundClass?: string | null;
 }
 export interface ColorConfig {
   canvasSize?: number;

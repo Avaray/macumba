@@ -6,6 +6,10 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- Mono foreground/background colors: `foreground`/`background` accept any CSS color verbatim (hex, `rgb()`, `hsl()`, `oklch()`, `currentColor`, `transparent`; background becomes a full-canvas rect), and `foreground_class`/`background_class` put a CSS class on the silhouette/background instead (e.g. Tailwind `text-gray-950`/`fill-gray-50`); color and class are mutually exclusive per layer. Core config, CLI `--foreground`/`--background`/`--foreground-class`/`--background-class`, Python and WASM (`foregroundClass`/`backgroundClass`). Defaults unchanged (`currentColor` on transparency, byte-identical output).
+
 ### Removed
 
 - Unused `web/` demo scaffolding; the demo lives at dav.one/macumba/ and consumes the npm `macumba` package.

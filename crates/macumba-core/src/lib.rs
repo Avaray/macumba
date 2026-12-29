@@ -104,6 +104,24 @@ pub struct MonoConfig {
     pub intent_dp_curvature_weight: f64,
     pub intent_dp_coverage: bool,
     pub collection_prior: Option<(f64, f64)>,
+    /// Foreground (silhouette) paint: any CSS color value, inserted
+    /// verbatim (`#111827`, `rgb(17 24 39)`, `oklch(...)`,
+    /// `currentColor`). `None` keeps the default `currentColor`.
+    /// Mutually exclusive with `foreground_class`.
+    pub foreground: Option<String>,
+    /// Background paint: any CSS color value, inserted verbatim as a
+    /// full-canvas rect under the silhouette. `None` (or
+    /// `transparent`) emits no rect. Mutually exclusive with
+    /// `background_class`.
+    pub background: Option<String>,
+    /// CSS class for the silhouette instead of a color, e.g. a
+    /// Tailwind `text-gray-950` (the path keeps `fill="currentColor"`,
+    /// so the class only has to set `color`). Mutually exclusive with
+    /// `foreground`.
+    pub foreground_class: Option<String>,
+    /// CSS class for the background rect instead of a color, e.g. a
+    /// Tailwind `fill-gray-50`. Mutually exclusive with `background`.
+    pub background_class: Option<String>,
 }
 
 impl Default for MonoConfig {
@@ -150,6 +168,10 @@ impl Default for MonoConfig {
             intent_dp_curvature_weight: 0.05,
             intent_dp_coverage: false,
             collection_prior: None,
+            foreground: None,
+            background: None,
+            foreground_class: None,
+            background_class: None,
         }
     }
 }
@@ -371,6 +393,66 @@ pub(crate) fn framing(
     (origin_x, origin_y, scale, offset_x, offset_y)
 }
 
+/// Light validation for user-supplied CSS color / class values: they
+/// are inserted verbatim into SVG attributes, so reject anything that
+/// could break out of the attribute or smuggle markup. The value
+/// itself is not parsed; browsers understand hex, rgb(), hsl(),
+/// oklab(), oklch(), currentColor and transparent.
+fn validate_paint(value: &str, what: &'static str) -> Result<String, Error> {
+    let v = value.trim();
+    if v.is_empty()
+        || v.chars()
+            .any(|c| c.is_control() || matches!(c, '<' | '>' | '"' | '\''))
+        || v.to_ascii_lowercase().contains("url(")
+    {
+        return Err(Error::InvalidConfig(what));
+    }
+    Ok(v.to_string())
+}
+
+/// Resolve foreground/background color-vs-class options into SVG
+/// fragments. Returns (svg fill attribute value, optional svg class,
+/// background rect element). Defaults reproduce the historical output
+/// byte for byte: `currentColor`, no class, no rect.
+fn mono_paint(config: &MonoConfig) -> Result<(String, Option<String>, String), Error> {
+    if config.foreground.is_some() && config.foreground_class.is_some() {
+        return Err(Error::InvalidConfig(
+            "foreground and foreground_class are mutually exclusive",
+        ));
+    }
+    if config.background.is_some() && config.background_class.is_some() {
+        return Err(Error::InvalidConfig(
+            "background and background_class are mutually exclusive",
+        ));
+    }
+    let fill = match &config.foreground {
+        Some(v) => validate_paint(v, "invalid foreground color")?,
+        None => "currentColor".to_string(),
+    };
+    let class = match &config.foreground_class {
+        Some(v) => Some(validate_paint(v, "invalid foreground_class")?),
+        None => None,
+    };
+    let c = config.canvas_size;
+    let rect = if let Some(v) = &config.background {
+        let v = validate_paint(v, "invalid background color")?;
+        if v.eq_ignore_ascii_case("transparent") {
+            String::new()
+        } else {
+            format!("<rect width=\"{c}\" height=\"{c}\" fill=\"{v}\"/>")
+        }
+    } else if let Some(v) = &config.background_class {
+        let v = validate_paint(v, "invalid background_class")?;
+        // Presentation attribute loses to any CSS class rule, so a
+        // Tailwind fill-* class paints the rect; without CSS the
+        // background stays transparent instead of default black.
+        format!("<rect width=\"{c}\" height=\"{c}\" fill=\"transparent\" class=\"{v}\"/>")
+    } else {
+        String::new()
+    };
+    Ok((fill, class, rect))
+}
+
 /// Convert a black-and-white silhouette / mono-pictogram raster to SVG.
 /// Faithful Rust port of the Python Macumba Mono v2.4.0 engine, gated by
 /// byte-identical output on the golden mono-24 fixture set. Opt-in
@@ -378,6 +460,7 @@ pub(crate) fn framing(
 /// collection grammar, small-size polish) return `NotImplemented`.
 pub fn convert_mono(image: &Image<'_>, config: &MonoConfig) -> Result<Output, Error> {
     validate(image)?;
+    let (fill, fg_class, bg_rect) = mono_paint(config)?;
     if config.intent_dp {
         return Err(Error::NotImplemented("intent DP candidate"));
     }
@@ -552,9 +635,13 @@ pub fn convert_mono(image: &Image<'_>, config: &MonoConfig) -> Result<Output, Er
         }
     }
     let path = path_parts.concat();
+    let class_attr = match &fg_class {
+        Some(v) => format!(" class=\"{v}\""),
+        None => String::new(),
+    };
     let svg = format!(
         "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 {c} {c}\" \
-         fill=\"currentColor\" fill-rule=\"evenodd\"><path d=\"{path}\"/></svg>\n",
+         fill=\"{fill}\" fill-rule=\"evenodd\"{class_attr}>{bg_rect}<path d=\"{path}\"/></svg>\n",
         c = config.canvas_size
     );
     let thickness = if config.semantic_detail_protection {
@@ -848,5 +935,73 @@ mod tests {
         assert!(preserved.svg.contains("M50 80"), "{}", preserved.svg);
         let normalized = convert_mono(&image, &MonoConfig::default()).unwrap();
         assert!(!normalized.svg.contains("M50 80"), "{}", normalized.svg);
+    }
+    #[test]
+    fn mono_foreground_background_colors_and_classes() {
+        let rgba = image_from_mask(64, 64, |x, y| {
+            (16..48).contains(&x) && (16..48).contains(&y)
+        });
+        let image = Image {
+            width: 64,
+            height: 64,
+            rgba: &rgba,
+        };
+        // Default output is unchanged: currentColor, no rect, no class.
+        let out = convert_mono(&image, &MonoConfig::default()).unwrap();
+        assert!(!out.svg.contains("<rect"));
+        assert!(!out.svg.contains("class="));
+        // CSS colors pass through verbatim, background becomes a rect.
+        let cfg = MonoConfig {
+            foreground: Some("oklch(0.21 0.03 265)".into()),
+            background: Some("#f9fafb".into()),
+            ..MonoConfig::default()
+        };
+        let out = convert_mono(&image, &cfg).unwrap();
+        assert!(out.svg.contains("fill=\"oklch(0.21 0.03 265)\""));
+        assert!(out
+            .svg
+            .contains("<rect width=\"512\" height=\"512\" fill=\"#f9fafb\"/><path"));
+        // Explicit transparent background emits no rect.
+        let cfg = MonoConfig {
+            background: Some("transparent".into()),
+            ..MonoConfig::default()
+        };
+        assert!(!convert_mono(&image, &cfg).unwrap().svg.contains("<rect"));
+        // Tailwind-style classes land in class attributes.
+        let cfg = MonoConfig {
+            foreground_class: Some("text-gray-950".into()),
+            background_class: Some("fill-gray-50".into()),
+            ..MonoConfig::default()
+        };
+        let out = convert_mono(&image, &cfg).unwrap();
+        assert!(out.svg.contains("fill=\"currentColor\""));
+        assert!(out.svg.contains("class=\"text-gray-950\""));
+        assert!(out.svg.contains("class=\"fill-gray-50\""));
+        // Color and class are mutually exclusive; markup is rejected.
+        for cfg in [
+            MonoConfig {
+                foreground: Some("#000".into()),
+                foreground_class: Some("text-black".into()),
+                ..MonoConfig::default()
+            },
+            MonoConfig {
+                background: Some("#fff".into()),
+                background_class: Some("fill-white".into()),
+                ..MonoConfig::default()
+            },
+            MonoConfig {
+                foreground: Some("\"><script>".into()),
+                ..MonoConfig::default()
+            },
+            MonoConfig {
+                background: Some("url(evil)".into()),
+                ..MonoConfig::default()
+            },
+        ] {
+            assert!(matches!(
+                convert_mono(&image, &cfg),
+                Err(Error::InvalidConfig(_))
+            ));
+        }
     }
 }

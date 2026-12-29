@@ -35,6 +35,12 @@ OPTIONS:
                              color (default: 100)
         --no-smooth          Straight-line paths instead of cubic smoothing
         --preserve-framing   Keep original composition; no bbox crop/safe zone
+        --foreground <css>   Mono silhouette color, any CSS color (default: currentColor)
+        --background <css>   Mono background color, any CSS color (default: transparent)
+        --foreground-class <class>
+                             Mono silhouette CSS class, e.g. Tailwind text-gray-950
+        --background-class <class>
+                             Mono background CSS class, e.g. Tailwind fill-gray-50
         --fail-fast          Stop after the first conversion error
     -q, --quiet              Do not print per-file progress
     -h, --help               Print this help
@@ -157,6 +163,10 @@ fn parse_args(argv: &[String]) -> Result<Option<Args>, String> {
                     .parse()
                     .map_err(|_| "--max-colors must be a number")?
             }
+            "--foreground" => args.mono.foreground = Some(next(&mut i, a)?),
+            "--background" => args.mono.background = Some(next(&mut i, a)?),
+            "--foreground-class" => args.mono.foreground_class = Some(next(&mut i, a)?),
+            "--background-class" => args.mono.background_class = Some(next(&mut i, a)?),
             "--min-region-area" => {
                 args.color.min_region_area = next(&mut i, a)?
                     .parse()

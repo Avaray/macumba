@@ -88,12 +88,25 @@ the canvas, so element positions match the source composition.
 | `--epsilon <f>` | `1.0` | mono | path simplification epsilon |
 | `--threshold <n>` | Otsu auto | mono | fixed black/white threshold, 0–255 |
 | `--no-smooth` | off | mono | straight-line paths instead of cubic smoothing |
+| `--foreground <css>` | `currentColor` | mono | silhouette color, any CSS color |
+| `--background <css>` | `transparent` | mono | background color, any CSS color |
+| `--foreground-class <class>` | — | mono | silhouette CSS class (e.g. Tailwind `text-gray-950`) |
+| `--background-class <class>` | — | mono | background CSS class (e.g. Tailwind `fill-gray-50`) |
 | `--max-colors <n>` | `14` | color | palette size after quantization |
 | `--min-region-area <n>` | `100` | color | merge color regions smaller than `n` px |
 | `--fail-fast` | off | both | stop after the first conversion error |
 | `-q, --quiet` | off | both | do not print per-file progress |
 | `-h, --help` | — | — | print help |
 | `-V, --version` | — | — | print version |
+
+Mono colors: `--foreground`/`--background` take any CSS color value
+verbatim — hex (`#111827`), `rgb(...)`, `hsl(...)`, `oklch(...)`,
+`currentColor`, `transparent`. A non-transparent background becomes a
+full-canvas rect under the silhouette; the default output stays
+`currentColor` on transparency, byte for byte. Instead of a color you
+can pass a CSS class (`--foreground-class text-gray-950`,
+`--background-class fill-gray-50` for Tailwind); a color and a class
+for the same layer are mutually exclusive.
 
 Duplicate output paths (two inputs mapping to the same SVG) are
 rejected up front. Exit codes: `0` success, `1` conversion failures or
@@ -144,7 +157,9 @@ All four functions return `{"svg": str, "report": dict}` and raise
   `threshold=None` (Otsu), `smooth=True`, `optimal_path=True`,
   `continuity=True`, `fair_curve=True`,
   `semantic_detail_protection=True`, `compact_path=True`,
-  `preserve_framing=False`.
+  `preserve_framing=False`, `foreground=None`, `background=None`,
+  `foreground_class=None`, `background_class=None` (CSS colors /
+  classes as in the CLI flags above).
 - Color: `max_colors=14`, `canvas=512`, `padding=0.0625`,
   `outline_detection=True`, `min_region_area=100`,
   `semantic_detail_protection=True`, `tuck_pixels=3`,
@@ -169,6 +184,12 @@ await init();
 const { svg, report } = convertMono(rgba, width, height);
 // optional partial config, camelCase; omitted fields keep defaults:
 const framed = convertMono(rgba, width, height, { preserveFraming: true });
+const painted = convertMono(rgba, width, height, {
+  foreground: "oklch(0.21 0.03 265)",
+  background: "#f9fafb",
+  // or classes instead of colors:
+  // foregroundClass: "text-gray-950", backgroundClass: "fill-gray-50",
+});
 const flat = convertColor(rgba, width, height, {
   maxColors: 14,
   minRegionArea: 100,

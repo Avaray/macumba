@@ -158,3 +158,45 @@ fn duplicate_output_rejected() {
     assert_eq!(out.status.code(), Some(2));
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn mono_foreground_background_flags() {
+    let dir = tmpdir("paint");
+    let input = fixture("mono-24", "batch6_20261226-205430-8861_00004.png");
+    let out = run(&[
+        "mono",
+        input.to_str().unwrap(),
+        "--output-dir",
+        dir.to_str().unwrap(),
+        "--foreground",
+        "oklch(0.21 0.03 265)",
+        "--background",
+        "#f9fafb",
+        "-q",
+    ]);
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let svg = std::fs::read_to_string(
+        dir.join("batch6_20261226-205430-8861_00004.png")
+            .with_extension("svg"),
+    )
+    .unwrap();
+    assert!(svg.contains("fill=\"oklch(0.21 0.03 265)\""));
+    assert!(svg.contains("<rect width=\"512\" height=\"512\" fill=\"#f9fafb\"/>"));
+    // Color + class for one layer is an error, not a silent pick.
+    let out = run(&[
+        "mono",
+        input.to_str().unwrap(),
+        "--output-dir",
+        dir.to_str().unwrap(),
+        "--foreground",
+        "#000",
+        "--foreground-class",
+        "text-black",
+        "-q",
+    ]);
+    assert!(!out.status.success());
+}

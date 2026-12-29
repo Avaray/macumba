@@ -28,6 +28,24 @@ def test_convert_mono_synthetic():
     assert out["report"]["engine"] == "mono"
 
 
+def test_convert_mono_foreground_background():
+    px = bytearray()
+    for y in range(64):
+        for x in range(64):
+            px += bytes((0, 0, 0, 255)) if 16 <= x < 48 and 16 <= y < 48 else bytes((255, 255, 255, 255))
+    out = macumba.convert_mono(
+        bytes(px), 64, 64, foreground="#111827", background="oklch(0.98 0 0)"
+    )
+    assert 'fill="#111827"' in out["svg"]
+    assert '<rect width="512" height="512" fill="oklch(0.98 0 0)"/>' in out["svg"]
+    out = macumba.convert_mono(
+        bytes(px), 64, 64,
+        foreground_class="text-gray-950", background_class="fill-gray-50",
+    )
+    assert 'class="text-gray-950"' in out["svg"]
+    assert 'class="fill-gray-50"' in out["svg"]
+
+
 def test_convert_color_synthetic():
     px = bytearray()
     for y in range(64):
