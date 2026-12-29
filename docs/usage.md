@@ -23,7 +23,10 @@ executables, no archive to unpack:
 
 - `macumba-linux-amd64`
 - `macumba-linux-arm64`
+- `macumba-linux-armv7` (32-bit ARM, e.g. Raspberry Pi OS 32-bit;
+  static musl build, no glibc version requirement)
 - `macumba-windows-amd64.exe`
+- `macumba-windows-arm64.exe` (Windows on ARM)
 
 Download one, make it executable on Linux (`chmod +x macumba-linux-amd64`),
 and run it. macOS binaries are temporarily unavailable; use one of the

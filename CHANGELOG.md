@@ -6,6 +6,10 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- Release binaries for 32-bit ARM Linux (`macumba-linux-armv7`, static musl build for Raspberry Pi OS 32-bit and older SBCs) and Windows on ARM (`macumba-windows-arm64.exe`).
+
 ### Removed
 
 - `docs/comparison.md` and the comparison example images in `docs/images/` (mono/color macumba, Potrace and VTracer results and PNG previews); README and `docs/usage.md` no longer link to it.
