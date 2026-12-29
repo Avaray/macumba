@@ -6,7 +6,11 @@ name: Release
 # version already exists there and only the missing channels run, so
 # ordinary pushes, workflow edits and reruns after a partial failure
 # never publish anything twice. The GitHub Release (and its vX.Y.Z
-# tag) is created by this workflow.
+# tag) is created by this workflow as Dawid, using the RELEASE_PAT
+# secret (fine-grained PAT, this repo only, Contents: Read and
+# write) instead of the github-actions bot. Without the secret the
+# GitHub Release job fails with a clear error; crates.io/PyPI/npm
+# keep using trusted publishing (OIDC), no tokens there.
 #
 # The workflow file itself is in paths so that committing a workflow
 # change re-checks the current version: that is how 0.2.1, bumped
@@ -188,7 +192,7 @@ jobs:
     runs-on: ubuntu-latest
     environment: github-release
     permissions:
-      contents: write
+      contents: read
     steps:
       - uses: actions/checkout@v7
       - uses: actions/download-artifact@v8
@@ -196,9 +200,17 @@ jobs:
           pattern: binary-*
           merge-multiple: true
           path: dist
+      - name: Require RELEASE_PAT
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_PAT }}
+        run: |
+          if [ -z "$GH_TOKEN" ]; then
+            echo "::error::RELEASE_PAT secret is missing. Create a fine-grained PAT (only Avaray/macumba, Contents: Read and write) and add it as the RELEASE_PAT repository secret; the release is created as Dawid, not the github-actions bot." >&2
+            exit 1
+          fi
       - name: Release notes from CHANGELOG
         env:
-          GH_TOKEN: ${{ github.token }}
+          GH_TOKEN: ${{ secrets.RELEASE_PAT }}
           VERSION: ${{ needs.check.outputs.version }}
         run: |
           {
@@ -219,9 +231,10 @@ jobs:
           fi
           cat notes.md
       # Creates the vX.Y.Z tag on this commit; no manual tagging.
+      # RELEASE_PAT makes the release author Dawid, not the bot.
       - name: Create release
         env:
-          GH_TOKEN: ${{ github.token }}
+          GH_TOKEN: ${{ secrets.RELEASE_PAT }}
           VERSION: ${{ needs.check.outputs.version }}
         run: gh release create "v$VERSION" dist/* --target "$GITHUB_SHA" --title "macumba v$VERSION" --notes-file notes.md
 
