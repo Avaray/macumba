@@ -224,9 +224,19 @@ impl Default for ColorConfig {
             outline_max_saturation: 48,
             min_region_area: 100,
             semantic_detail_protection: true,
-            cleanup_area: 12,
+            cleanup_area: 24,
             tuck_pixels: 3,
-            mono: MonoConfig::default(),
+            // Color regions are traced with looser curve fitting than
+            // Mono silhouettes: measured on the 59 flat fixtures, these
+            // values cut median SVG size by ~16% and improve color MAE
+            // (8.84 -> 8.46), because fill boundaries hidden under the
+            // outline do not need silhouette-grade fidelity.
+            mono: MonoConfig {
+                optimal_curve_deviation: 2.0,
+                continuity_tolerance: 2.8,
+                compact_precision: 0.2,
+                ..MonoConfig::default()
+            },
         }
     }
 }

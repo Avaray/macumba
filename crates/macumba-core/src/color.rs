@@ -777,6 +777,39 @@ pub fn convert_color(image: &Image<'_>, config: &ColorConfig) -> Result<Output, 
             }
         }
     }
+    {
+        // Majority filter: quantization noise speckles single pixels of
+        // a neighbouring color along region boundaries; a pixel whose
+        // 3x3 neighbourhood is at least 6/9 one other fill color joins
+        // it, which smooths boundaries before tracing. Outline and
+        // background pixels are never touched.
+        let src = label_map.clone();
+        for y in 1..h - 1 {
+            for x in 1..w - 1 {
+                let index = y * w + x;
+                if src[index] < 0 {
+                    continue;
+                }
+                let mut counts: Vec<(i32, usize)> = Vec::new();
+                for dy in -1isize..=1 {
+                    for dx in -1isize..=1 {
+                        let v = src[(y as isize + dy) as usize * w + (x as isize + dx) as usize];
+                        if v >= 0 {
+                            if let Some(entry) = counts.iter_mut().find(|e| e.0 == v) {
+                                entry.1 += 1;
+                            } else {
+                                counts.push((v, 1));
+                            }
+                        }
+                    }
+                }
+                counts.sort_by_key(|e| std::cmp::Reverse(e.1));
+                if counts[0].1 >= 6 && counts[0].0 != src[index] {
+                    label_map[index] = counts[0].0;
+                }
+            }
+        }
+    }
     let (region_count, protected_regions) = merge_small_regions(
         &mut label_map,
         w,
@@ -901,10 +934,19 @@ pub fn convert_color(image: &Image<'_>, config: &ColorConfig) -> Result<Output, 
     // shows as colored fringes outside the black outline, especially
     // where the outline is thin. The outline layer itself stays
     // unclipped on top.
-    let (silhouette_path, _, _) = trace_mask(&foreground, w, h, &transform, &mono_config, 0);
+    // The clip silhouette only has to stop fills peeking outside the
+    // outline, which is drawn unclipped on top, so it is traced
+    // coarsely: it was ~9% of the file at full fidelity.
+    let clip_mono = {
+        let mut c = mono_config.clone();
+        c.optimal_curve_deviation = 2.8;
+        c.compact_precision = 0.5;
+        c
+    };
+    let (silhouette_path, _, _) = trace_mask(&foreground, w, h, &transform, &clip_mono, 0);
     let fill_count = layers.len() - usize::from(has_outline_layer);
     let layer_element = |(color, path, _): &(String, String, Vec<Vec<Point>>)| {
-        format!("<path fill=\"{color}\" fill-rule=\"evenodd\" d=\"{path}\"/>")
+        format!("<path fill=\"{color}\" d=\"{path}\"/>")
     };
     let fill_elements: String = layers[..fill_count].iter().map(layer_element).collect();
     let outline_element: String = layers[fill_count..].iter().map(layer_element).collect();
@@ -923,7 +965,7 @@ pub fn convert_color(image: &Image<'_>, config: &ColorConfig) -> Result<Output, 
         )
     };
     let svg = format!(
-        "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 {c} {c}\">{path_elements}</svg>\n",
+        "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 {c} {c}\" fill-rule=\"evenodd\">{path_elements}</svg>\n",
         c = config.canvas_size
     );
 

@@ -15,6 +15,7 @@ All notable changes to Macumba are documented here. The format follows [Keep a C
 
 ### Changed
 
+- Macumba Color output is ~20% smaller at better quality (59 flat fixtures: median 17,353 -> 13,951 bytes, color MAE 8.84 -> 8.46, IoU 0.9899 -> 0.9897): fill regions are traced with looser curve fitting than Mono silhouettes (curve deviation 2.0, continuity tolerance 2.8, coordinate precision 0.2, cleanup area 24), a 3x3 majority filter smooths quantization noise along region boundaries, the clip silhouette is traced coarsely, and `fill-rule` moved to the SVG root. Golden color fixtures updated.
 - README availability sentence now links to GitHub Releases, crates.io, PyPI, npm and the online demo instead of naming packages in inline code.
 - `docs/usage.md` "Which engine?" section simplified to three points describing each graphic type: black-and-white silhouettes for Mono, flat color graphics for Color, and complex graphics with links to VTracer and Potrace.
 
