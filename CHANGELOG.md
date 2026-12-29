@@ -1,13 +1,12 @@
 # Changelog
 
-All notable changes to Macumba are documented here.
-The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
-and the project uses [Semantic Versioning](https://semver.org/).
+All notable changes to Macumba are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
 ### Added
 
+- README example table with mono (fisherman) and color (ramen) source/output PNGs in `docs/images/`.
 - Mono foreground/background colors: `foreground`/`background` accept any CSS color verbatim (hex, `rgb()`, `hsl()`, `oklch()`, `currentColor`, `transparent`; background becomes a full-canvas rect), and `foreground_class`/`background_class` put a CSS class on the silhouette/background instead (e.g. Tailwind `text-gray-950`/`fill-gray-50`); color and class are mutually exclusive per layer. Core config, CLI `--foreground`/`--background`/`--foreground-class`/`--background-class`, Python and WASM (`foregroundClass`/`backgroundClass`). Defaults unchanged (`currentColor` on transparency, byte-identical output).
 
 ### Removed

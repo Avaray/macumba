@@ -1,23 +1,17 @@
 # 🔮 macumba
 
-Black magic for silhouettes. macumba is a vectorizer specialized for
-mono-pictogram graphics — black-and-white character silhouettes and
-icons — and flat color illustrations, especially AI-generated ones.
-It turns them into clean, small, icon-ready SVG: it cleans up AI
-raster noise, preserves negative space, normalizes padding and
-viewBox, and reports quality metrics for every conversion.
+Black magic for silhouettes. macumba is a vectorizer specialized for mono-pictogram graphics — black-and-white character silhouettes and icons — and flat color illustrations, especially AI-generated ones. It turns them into clean, small, icon-ready SVG: it cleans up AI raster noise, preserves negative space, normalizes padding and viewBox, and reports quality metrics for every conversion.
+
+| Mono source                                                                     | Mono output                                                                               | Color source                                                                  | Color output                                                                         |
+| ------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ |
+| ![Mono source: fisherman pictogram](docs/images/mono/mono-fisherman-source.png) | ![Mono output: fisherman SVG rendered as PNG](docs/images/mono/mono-fisherman-output.png) | ![Color source: ramen illustration](docs/images/color/color-ramen-source.png) | ![Color output: ramen SVG rendered as PNG](docs/images/color/color-ramen-output.png) |
 
 Two engines:
 
-- **Macumba Mono** — black-and-white silhouettes and mono-pictograms.
-  One path, `fill="currentColor"`, `fill-rule="evenodd"`.
-- **Macumba Color** — flat color graphics with thick outlines,
-  quantized palette, layered regions, outline on top. Work in
-  progress, still unstable.
+- **Macumba Mono** — black-and-white silhouettes and mono-pictograms. One path, `fill="currentColor"`, `fill-rule="evenodd"`.
+- **Macumba Color** — flat color graphics with thick outlines, quantized palette, layered regions, outline on top. Work in progress, still unstable.
 
-Available as a CLI, a Rust library (`macumba-core`), a Python package
-(`macumba-svg`), a WASM/npm package for the browser, and an online
-demo: https://dav.one/macumba/
+Available as a CLI, a Rust library (`macumba-core`), a Python package (`macumba-svg`), a WASM/npm package for the browser, and an online demo: https://dav.one/macumba/
 
 ## Install
 
@@ -25,8 +19,7 @@ demo: https://dav.one/macumba/
     pip install macumba-svg
     npm install macumba
 
-Pre-built binaries (`macumba-linux-amd64`, `macumba-linux-arm64`,
-`macumba-windows-amd64.exe`) are available on GitHub Releases.
+Pre-built binaries (`macumba-linux-amd64`, `macumba-linux-arm64`, `macumba-windows-amd64.exe`) are available on GitHub Releases.
 
 ## Usage
 
@@ -49,8 +42,7 @@ JavaScript / WebAssembly:
 
 ## Documentation
 
-- [Usage](docs/usage.md) — installation and the CLI, Python,
-  JavaScript/WebAssembly and Rust interfaces.
+- [Usage](docs/usage.md) — installation and the CLI, Python, JavaScript/WebAssembly and Rust interfaces.
 
 ## License
 
