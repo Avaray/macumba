@@ -52,16 +52,20 @@ canvas, padding) is deliberately not used in this comparison.
 Presentation note: the example SVGs in `docs/images/` carry an added
 white background (and black fill for Mono) so they stay visible on
 GitHub's dark theme. That is documentation dressing only — macumba
-itself emits a transparent, `currentColor` icon. Sizes below are the
-files as shown, background included.
+itself emits a transparent, `currentColor` icon. Every example SVG
+also carries the same intrinsic size (`width`/`height` 512 and
+`viewBox="0 0 512 512"`, normalized in the docs copies), and every
+image in the tables below is shown at the same display size, so all
+columns line up at identical dimensions. Sizes below are the files
+as shown, background included.
 
 | subject | source PNG | macumba Mono | Potrace | VTracer |
 |---|---|---|---|---|
-| Fisherman | <img src="../tests/fixtures/mono-24/input/stylo-mono-sft-diverse_20261226-211518-c018_00013.png" width="170" alt="Fisherman source PNG"> | <img src="images/mono/mono-fisherman.svg" width="170" alt="Fisherman, macumba Mono SVG"> | <img src="images/mono/mono-fisherman-potrace.svg" width="170" alt="Fisherman, Potrace SVG"> | <img src="images/mono/mono-fisherman-vtracer.svg" width="170" alt="Fisherman, VTracer SVG"> |
-| Cat | <img src="../tests/fixtures/mono-24/input/stylo-mono-sft-diverse_20261226-213348-0bd8_00019.png" width="170" alt="Cat source PNG"> | <img src="images/mono/mono-cat.svg" width="170" alt="Cat, macumba Mono SVG"> | <img src="images/mono/mono-cat-potrace.svg" width="170" alt="Cat, Potrace SVG"> | <img src="images/mono/mono-cat-vtracer.svg" width="170" alt="Cat, VTracer SVG"> |
-| Hug | <img src="../tests/fixtures/mono-24/input/stylo-mono-sft-diverse_20261226-221443-763f_00009.png" width="170" alt="Hug source PNG"> | <img src="images/mono/mono-hug.svg" width="170" alt="Hug, macumba Mono SVG"> | <img src="images/mono/mono-hug-potrace.svg" width="170" alt="Hug, Potrace SVG"> | <img src="images/mono/mono-hug-vtracer.svg" width="170" alt="Hug, VTracer SVG"> |
-| Light bulb | <img src="../tests/fixtures/mono-24/input/stylo-mono-sft-diverse_20261226-222259-574b_00016.png" width="170" alt="Light bulb source PNG"> | <img src="images/mono/mono-lightbulb.svg" width="170" alt="Light bulb, macumba Mono SVG"> | <img src="images/mono/mono-lightbulb-potrace.svg" width="170" alt="Light bulb, Potrace SVG"> | <img src="images/mono/mono-lightbulb-vtracer.svg" width="170" alt="Light bulb, VTracer SVG"> |
-| City traffic | <img src="../tests/fixtures/mono-24/input/stylo-mono-sft-diverse_20261226-230759-33b9_00004.png" width="170" alt="City traffic source PNG"> | <img src="images/mono/mono-city-traffic.svg" width="170" alt="City traffic, macumba Mono SVG"> | <img src="images/mono/mono-city-traffic-potrace.svg" width="170" alt="City traffic, Potrace SVG"> | <img src="images/mono/mono-city-traffic-vtracer.svg" width="170" alt="City traffic, VTracer SVG"> |
+| Fisherman | <img src="../tests/fixtures/mono-24/input/stylo-mono-sft-diverse_20261226-211518-c018_00013.png" width="170" height="170" alt="Fisherman source PNG"> | <img src="images/mono/mono-fisherman.svg" width="170" height="170" alt="Fisherman, macumba Mono SVG"> | <img src="images/mono/mono-fisherman-potrace.svg" width="170" height="170" alt="Fisherman, Potrace SVG"> | <img src="images/mono/mono-fisherman-vtracer.svg" width="170" height="170" alt="Fisherman, VTracer SVG"> |
+| Cat | <img src="../tests/fixtures/mono-24/input/stylo-mono-sft-diverse_20261226-213348-0bd8_00019.png" width="170" height="170" alt="Cat source PNG"> | <img src="images/mono/mono-cat.svg" width="170" height="170" alt="Cat, macumba Mono SVG"> | <img src="images/mono/mono-cat-potrace.svg" width="170" height="170" alt="Cat, Potrace SVG"> | <img src="images/mono/mono-cat-vtracer.svg" width="170" height="170" alt="Cat, VTracer SVG"> |
+| Hug | <img src="../tests/fixtures/mono-24/input/stylo-mono-sft-diverse_20261226-221443-763f_00009.png" width="170" height="170" alt="Hug source PNG"> | <img src="images/mono/mono-hug.svg" width="170" height="170" alt="Hug, macumba Mono SVG"> | <img src="images/mono/mono-hug-potrace.svg" width="170" height="170" alt="Hug, Potrace SVG"> | <img src="images/mono/mono-hug-vtracer.svg" width="170" height="170" alt="Hug, VTracer SVG"> |
+| Light bulb | <img src="../tests/fixtures/mono-24/input/stylo-mono-sft-diverse_20261226-222259-574b_00016.png" width="170" height="170" alt="Light bulb source PNG"> | <img src="images/mono/mono-lightbulb.svg" width="170" height="170" alt="Light bulb, macumba Mono SVG"> | <img src="images/mono/mono-lightbulb-potrace.svg" width="170" height="170" alt="Light bulb, Potrace SVG"> | <img src="images/mono/mono-lightbulb-vtracer.svg" width="170" height="170" alt="Light bulb, VTracer SVG"> |
+| City traffic | <img src="../tests/fixtures/mono-24/input/stylo-mono-sft-diverse_20261226-230759-33b9_00004.png" width="170" height="170" alt="City traffic source PNG"> | <img src="images/mono/mono-city-traffic.svg" width="170" height="170" alt="City traffic, macumba Mono SVG"> | <img src="images/mono/mono-city-traffic-potrace.svg" width="170" height="170" alt="City traffic, Potrace SVG"> | <img src="images/mono/mono-city-traffic-vtracer.svg" width="170" height="170" alt="City traffic, VTracer SVG"> |
 
 Per-graphic statistics: file size / path commands / IoU, rendered
 at 512×512 in the source framing, so IoU is directly comparable
@@ -71,12 +75,12 @@ while improving the icon.
 
 | subject | macumba Mono | Potrace | VTracer |
 |---|---|---|---|
-| Fisherman | 3,083 B / 346 / 0.9936 | 5,306 B / 99 / 0.9878 | 12,554 B / 464 / 0.9636 |
-| Cat | 2,729 B / 277 / 0.9956 | 4,020 B / 64 / 0.9915 | 7,630 B / 278 / 0.9802 |
-| Hug | 2,046 B / 170 / 0.9974 | 2,331 B / 19 / 0.9951 | 5,974 B / 206 / 0.9806 |
-| Light bulb | 1,621 B / 172 / 0.9982 | 2,357 B / 40 / 0.9934 | 6,246 B / 219 / 0.9847 |
-| City traffic | 4,245 B / 635 / 0.9959 | 7,928 B / 256 / 0.9920 | 17,119 B / 729 / 0.9788 |
-| **median** | **2,729 B / 277 / 0.9959** | **4,020 B / 64 / 0.9920** | **7,630 B / 278 / 0.9802** |
+| Fisherman | 3,108 B / 346 / 0.9936 | 5,273 B / 99 / 0.9878 | 12,576 B / 464 / 0.9636 |
+| Cat | 2,754 B / 277 / 0.9956 | 3,987 B / 64 / 0.9915 | 7,652 B / 278 / 0.9802 |
+| Hug | 2,071 B / 170 / 0.9974 | 2,298 B / 19 / 0.9951 | 5,996 B / 206 / 0.9806 |
+| Light bulb | 1,646 B / 172 / 0.9982 | 2,324 B / 40 / 0.9934 | 6,268 B / 219 / 0.9847 |
+| City traffic | 4,270 B / 635 / 0.9959 | 7,895 B / 256 / 0.9920 | 17,141 B / 729 / 0.9788 |
+| **median** | **2,754 B / 277 / 0.9959** | **3,987 B / 64 / 0.9920** | **7,652 B / 278 / 0.9802** |
 
 On these five, macumba makes the smallest files and tracks the
 source silhouette most closely; Potrace uses by far the fewest path
@@ -113,39 +117,43 @@ the outline drives the size. Fine patterns (gingham, lattice) can
 collapse to solid fills, and gradients are quantized away — flat
 graphics with solid colors and a clear outline work best.
 
-### Color examples: macumba vs VTracer
+### Color examples: macumba vs Potrace vs VTracer
 
 The same five source PNGs traced by Macumba Color
 (`--preserve-framing`, default palette of max 14 colors) and by
 VTracer 1.1.0 with its poster preset (color clustering,
 `color_precision` 8, `filter_speckle` 4, `layer_difference` 16,
-spline mode). Potrace traces black-and-white only, so it has no
-color entry. All examples keep the source framing and carry the
+spline mode). Potrace traces black-and-white only, so its column
+shows the threshold-128 silhouette of the same graphic — light
+colors drop out, which is why its IoU here is low; it is included
+for completeness, not as a color result. All examples keep the
+source framing and carry the
 same added white background as the Mono examples. The panda's eyes
 survive in macumba thanks to semantic detail protection.
 
-| subject | source PNG | Macumba Color | VTracer |
-|---|---|---|---|
-| Ramen | <img src="../tests/fixtures/color/stylo-flat_20261227-214841-d09f_a-bowl-of-ramen-with-wavy-noodles-lifted-by-chopsticks_00001.png" width="220" alt="Ramen source PNG"> | <img src="images/color/color-ramen.svg" width="220" alt="Ramen, Macumba Color SVG"> | <img src="images/color/color-ramen-vtracer.svg" width="220" alt="Ramen, VTracer SVG"> |
-| Panda | <img src="../tests/fixtures/color/stylo-flat_20261227-213534-61a4_a-black-and-white-panda-eating-green-bamboo-stalks-4_00001.png" width="220" alt="Panda source PNG"> | <img src="images/color/color-panda.svg" width="220" alt="Panda, Macumba Color SVG"> | <img src="images/color/color-panda-vtracer.svg" width="220" alt="Panda, VTracer SVG"> |
-| Hot-air balloon | <img src="../tests/fixtures/color/stylo-flat_20261227-213534-61a4_a-hot-air-balloon-with-red-3_00001.png" width="220" alt="Hot-air balloon source PNG"> | <img src="images/color/color-hot-air-balloon.svg" width="220" alt="Hot-air balloon, Macumba Color SVG"> | <img src="images/color/color-hot-air-balloon-vtracer.svg" width="220" alt="Hot-air balloon, VTracer SVG"> |
-| Lighthouse | <img src="../tests/fixtures/color/stylo-flat_20261227-214841-d09f_a-red-and-white-striped-lighthouse-on-grey-rocks-beside-teal_00001.png" width="220" alt="Lighthouse source PNG"> | <img src="images/color/color-lighthouse.svg" width="220" alt="Lighthouse, Macumba Color SVG"> | <img src="images/color/color-lighthouse-vtracer.svg" width="220" alt="Lighthouse, VTracer SVG"> |
-| Wizard | <img src="../tests/fixtures/color/stylo-flat_20261227-214841-d09f_a-wizard-in-a-purple-star-patterned-robe-and-pointed-hat-hol-2_00001.png" width="220" alt="Wizard source PNG"> | <img src="images/color/color-wizard.svg" width="220" alt="Wizard, Macumba Color SVG"> | <img src="images/color/color-wizard-vtracer.svg" width="220" alt="Wizard, VTracer SVG"> |
+| subject | source PNG | Macumba Color | Potrace (BW only) | VTracer |
+|---|---|---|---|---|
+| Ramen | <img src="../tests/fixtures/color/stylo-flat_20261227-214841-d09f_a-bowl-of-ramen-with-wavy-noodles-lifted-by-chopsticks_00001.png" width="170" height="170" alt="Ramen source PNG"> | <img src="images/color/color-ramen.svg" width="170" height="170" alt="Ramen, Macumba Color SVG"> | <img src="images/color/color-ramen-potrace.svg" width="170" height="170" alt="Ramen, Potrace black-and-white SVG"> | <img src="images/color/color-ramen-vtracer.svg" width="170" height="170" alt="Ramen, VTracer SVG"> |
+| Panda | <img src="../tests/fixtures/color/stylo-flat_20261227-213534-61a4_a-black-and-white-panda-eating-green-bamboo-stalks-4_00001.png" width="170" height="170" alt="Panda source PNG"> | <img src="images/color/color-panda.svg" width="170" height="170" alt="Panda, Macumba Color SVG"> | <img src="images/color/color-panda-potrace.svg" width="170" height="170" alt="Panda, Potrace black-and-white SVG"> | <img src="images/color/color-panda-vtracer.svg" width="170" height="170" alt="Panda, VTracer SVG"> |
+| Hot-air balloon | <img src="../tests/fixtures/color/stylo-flat_20261227-213534-61a4_a-hot-air-balloon-with-red-3_00001.png" width="170" height="170" alt="Hot-air balloon source PNG"> | <img src="images/color/color-hot-air-balloon.svg" width="170" height="170" alt="Hot-air balloon, Macumba Color SVG"> | <img src="images/color/color-hot-air-balloon-potrace.svg" width="170" height="170" alt="Hot-air balloon, Potrace black-and-white SVG"> | <img src="images/color/color-hot-air-balloon-vtracer.svg" width="170" height="170" alt="Hot-air balloon, VTracer SVG"> |
+| Lighthouse | <img src="../tests/fixtures/color/stylo-flat_20261227-214841-d09f_a-red-and-white-striped-lighthouse-on-grey-rocks-beside-teal_00001.png" width="170" height="170" alt="Lighthouse source PNG"> | <img src="images/color/color-lighthouse.svg" width="170" height="170" alt="Lighthouse, Macumba Color SVG"> | <img src="images/color/color-lighthouse-potrace.svg" width="170" height="170" alt="Lighthouse, Potrace black-and-white SVG"> | <img src="images/color/color-lighthouse-vtracer.svg" width="170" height="170" alt="Lighthouse, VTracer SVG"> |
+| Wizard | <img src="../tests/fixtures/color/stylo-flat_20261227-214841-d09f_a-wizard-in-a-purple-star-patterned-robe-and-pointed-hat-hol-2_00001.png" width="170" height="170" alt="Wizard source PNG"> | <img src="images/color/color-wizard.svg" width="170" height="170" alt="Wizard, Macumba Color SVG"> | <img src="images/color/color-wizard-potrace.svg" width="170" height="170" alt="Wizard, Potrace black-and-white SVG"> | <img src="images/color/color-wizard-vtracer.svg" width="170" height="170" alt="Wizard, VTracer SVG"> |
 
 Per-graphic statistics: file size / path commands / silhouette
 IoU / color MAE, rendered at 512×512 in the source framing
-(foreground = pixels with any channel below 235). These MAE values
+(foreground = pixels with any channel below 235). Potrace has no
+color MAE: it traces the black-and-white silhouette only. These MAE values
 are not the same measurement as the 59-fixture table above, which
 uses macumba's normalized icon framing.
 
-| subject | Macumba Color | VTracer |
-|---|---|---|
-| Ramen | 21,633 B / 2,511 / 0.9720 / 5.12 | 124,723 B / 5,272 / 0.9564 / 6.89 |
-| Panda | 17,329 B / 2,317 / 0.9842 / 4.24 | 45,187 B / 1,906 / 0.9627 / 4.09 |
-| Hot-air balloon | 7,310 B / 744 / 0.9945 / 4.01 | 38,637 B / 1,674 / 0.9864 / 3.68 |
-| Lighthouse | 9,656 B / 1,361 / 0.9890 / 3.96 | 42,685 B / 1,836 / 0.9884 / 3.11 |
-| Wizard | 15,378 B / 1,935 / 0.9899 / 4.56 | 94,730 B / 4,079 / 0.9785 / 5.96 |
-| **median** | **15,378 B / 1,935 / 0.9890 / 4.24** | **45,187 B / 1,906 / 0.9785 / 4.09** |
+| subject | Macumba Color | Potrace (BW only) | VTracer |
+|---|---|---|---|
+| Ramen | 21,658 B / 2,511 / 0.9720 / 5.12 | 15,095 B / 313 / 0.5517 / — | 124,745 B / 5,272 / 0.9564 / 6.89 |
+| Panda | 17,354 B / 2,317 / 0.9842 / 4.24 | 5,399 B / 93 / 0.9048 / — | 45,209 B / 1,906 / 0.9627 / 4.09 |
+| Hot-air balloon | 7,335 B / 744 / 0.9945 / 4.01 | 8,662 B / 215 / 0.5595 / — | 38,659 B / 1,674 / 0.9864 / 3.68 |
+| Lighthouse | 9,681 B / 1,361 / 0.9890 / 3.96 | 10,975 B / 225 / 0.5233 / — | 42,707 B / 1,836 / 0.9884 / 3.11 |
+| Wizard | 15,403 B / 1,935 / 0.9899 / 4.56 | 8,373 B / 122 / 0.8233 / — | 94,752 B / 4,079 / 0.9785 / 5.96 |
+| **median** | **15,403 B / 1,935 / 0.9890 / 4.24** | **8,662 B / 215 / 0.5595 / —** | **45,209 B / 1,906 / 0.9785 / 4.09** |
 
 VTracer keeps more of the source's color detail (slightly lower
 median MAE) but at roughly three times the file size: it traces
