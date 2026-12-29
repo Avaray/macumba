@@ -16,7 +16,7 @@ All notable changes to Macumba are documented here. The format follows [Keep a C
 ### Changed
 
 - README availability sentence now links to GitHub Releases, crates.io, PyPI, npm and the online demo instead of naming packages in inline code.
-- `docs/usage.md` "Which engine?" section simplified to three points: mono graphics, flat color graphics, and complex graphics with links to VTracer and Potrace.
+- `docs/usage.md` "Which engine?" section simplified to three points describing each graphic type: black-and-white silhouettes for Mono, flat color graphics for Color, and complex graphics with links to VTracer and Potrace.
 
 ## [0.2.2] - 2026-12-29
 

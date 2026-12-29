@@ -181,6 +181,6 @@ println!("IoU {}", output.report.render_back_iou);
 
 ## Which engine?
 
-- Mono graphics → the macumba Mono engine (`mono`).
-- Flat color graphics → the macumba Color engine (`color`).
-- Complex graphics → other tools, such as [VTracer](https://github.com/visioncortex/vtracer) or [Potrace](https://potrace.sourceforge.net/).
+- Black-and-white silhouettes in one color, with details cut out as negative space → the macumba Mono engine (`mono`).
+- Flat color graphics with solid fills, a thick dark outline and simple shapes → the macumba Color engine (`color`).
+- Complex graphics — photos, gradients, fine detail, many colors → other tools, such as [VTracer](https://github.com/visioncortex/vtracer) or [Potrace](https://potrace.sourceforge.net/).
