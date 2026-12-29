@@ -207,6 +207,12 @@ pub struct ColorConfig {
     /// Pixels each fill is expanded into the outline / neighbouring
     /// fills before tracing, so fills tuck under the contour layer.
     pub tuck_pixels: u32,
+    /// Shared-boundary (mosaic) tracing: every boundary chain between
+    /// two regions is fitted once and reused by both neighbours, so
+    /// regions tile exactly with no tuck, clip or layer peeking out
+    /// from under the outline. `false` selects the legacy layered
+    /// pipeline (independent per-region tracing) as a fallback.
+    pub shared_boundaries: bool,
     /// Mono core settings used for tracing every region.
     pub mono: MonoConfig,
 }
@@ -226,6 +232,7 @@ impl Default for ColorConfig {
             semantic_detail_protection: true,
             cleanup_area: 12,
             tuck_pixels: 2,
+            shared_boundaries: true,
             // Region boundaries are subpixel-smoothed before tracing
             // (see color::smooth_loop), so curve fitting can be a
             // little looser than Mono without cutting corners across

@@ -52,30 +52,31 @@ By default the graphic is cropped to its foreground bounding box and re-centered
 
 ### Options
 
-| option                       | default           | applies to | meaning                                              |
-| ---------------------------- | ----------------- | ---------- | ---------------------------------------------------- |
-| `-o, --output-dir <dir>`     | next to input     | both       | write SVGs to `<dir>` (created if missing)           |
-| `-r, --recursive`            | off               | both       | recurse into input directories                       |
-| `--jobs <n>`                 | `0` (auto, max 8) | both       | parallel workers                                     |
-| `--report <path>`            | —                 | both       | JSON report with per-file metrics                    |
-| `--preview <path>`           | —                 | both       | HTML side-by-side preview                            |
-| `--canvas <n>`               | `512`             | both       | SVG canvas size (square viewBox)                     |
-| `--padding <ratio>`          | `0.0625`          | both       | padding ratio, in `[0, 0.5)`                         |
-| `--preserve-framing`         | off               | both       | keep original composition; no bbox crop/safe zone    |
-| `--cleanup <n>`              | `12`              | mono       | min component/hole area removed as noise             |
-| `--epsilon <f>`              | `1.0`             | mono       | path simplification epsilon                          |
-| `--threshold <n>`            | Otsu auto         | mono       | fixed black/white threshold, 0–255                   |
-| `--no-smooth`                | off               | mono       | straight-line paths instead of cubic smoothing       |
-| `--foreground <css>`         | `currentColor`    | mono       | silhouette color, any CSS color                      |
-| `--background <css>`         | `transparent`     | mono       | background color, any CSS color                      |
-| `--foreground-class <class>` | —                 | mono       | silhouette CSS class (e.g. Tailwind `text-gray-950`) |
-| `--background-class <class>` | —                 | mono       | background CSS class (e.g. Tailwind `fill-gray-50`)  |
-| `--max-colors <n>`           | `14`              | color      | palette size after quantization                      |
-| `--min-region-area <n>`      | `100`             | color      | merge color regions smaller than `n` px              |
-| `--fail-fast`                | off               | both       | stop after the first conversion error                |
-| `-q, --quiet`                | off               | both       | do not print per-file progress                       |
-| `-h, --help`                 | —                 | —          | print help                                           |
-| `-V, --version`              | —                 | —          | print version                                        |
+| option                       | default           | applies to | meaning                                                      |
+| ---------------------------- | ----------------- | ---------- | ------------------------------------------------------------ |
+| `-o, --output-dir <dir>`     | next to input     | both       | write SVGs to `<dir>` (created if missing)                   |
+| `-r, --recursive`            | off               | both       | recurse into input directories                               |
+| `--jobs <n>`                 | `0` (auto, max 8) | both       | parallel workers                                             |
+| `--report <path>`            | —                 | both       | JSON report with per-file metrics                            |
+| `--preview <path>`           | —                 | both       | HTML side-by-side preview                                    |
+| `--canvas <n>`               | `512`             | both       | SVG canvas size (square viewBox)                             |
+| `--padding <ratio>`          | `0.0625`          | both       | padding ratio, in `[0, 0.5)`                                 |
+| `--preserve-framing`         | off               | both       | keep original composition; no bbox crop/safe zone            |
+| `--cleanup <n>`              | `12`              | mono       | min component/hole area removed as noise                     |
+| `--epsilon <f>`              | `1.0`             | mono       | path simplification epsilon                                  |
+| `--threshold <n>`            | Otsu auto         | mono       | fixed black/white threshold, 0–255                           |
+| `--no-smooth`                | off               | mono       | straight-line paths instead of cubic smoothing               |
+| `--foreground <css>`         | `currentColor`    | mono       | silhouette color, any CSS color                              |
+| `--background <css>`         | `transparent`     | mono       | background color, any CSS color                              |
+| `--foreground-class <class>` | —                 | mono       | silhouette CSS class (e.g. Tailwind `text-gray-950`)         |
+| `--background-class <class>` | —                 | mono       | background CSS class (e.g. Tailwind `fill-gray-50`)          |
+| `--max-colors <n>`           | `14`              | color      | palette size after quantization                              |
+| `--min-region-area <n>`      | `100`             | color      | merge color regions smaller than `n` px                      |
+| `--no-shared-boundaries`     | off               | color      | legacy layered tracing instead of the shared-boundary mosaic |
+| `--fail-fast`                | off               | both       | stop after the first conversion error                        |
+| `-q, --quiet`                | off               | both       | do not print per-file progress                               |
+| `-h, --help`                 | —                 | —          | print help                                                   |
+| `-V, --version`              | —                 | —          | print version                                                |
 
 Mono colors: `--foreground`/`--background` take any CSS color value verbatim — hex (`#111827`), `rgb(...)`, `hsl(...)`, `oklch(...)`, `currentColor`, `transparent`. A non-transparent background becomes a full-canvas rect under the silhouette; the default output stays `currentColor` on transparency, byte for byte. Instead of a color you can pass a CSS class (`--foreground-class text-gray-950`, `--background-class fill-gray-50` for Tailwind); a color and a class for the same layer are mutually exclusive.
 

@@ -34,6 +34,9 @@ OPTIONS:
                              Merge color regions smaller than n px,
                              color (default: 100)
         --no-smooth          Straight-line paths instead of cubic smoothing
+        --no-shared-boundaries
+                             Legacy layered color tracing instead of the
+                             shared-boundary mosaic (default: mosaic)
         --preserve-framing   Keep original composition; no bbox crop/safe zone
         --foreground <css>   Mono silhouette color, any CSS color (default: currentColor)
         --background <css>   Mono background color, any CSS color (default: transparent)
@@ -163,6 +166,7 @@ fn parse_args(argv: &[String]) -> Result<Option<Args>, String> {
                     .parse()
                     .map_err(|_| "--max-colors must be a number")?
             }
+            "--no-shared-boundaries" => args.color.shared_boundaries = false,
             "--foreground" => args.mono.foreground = Some(next(&mut i, a)?),
             "--background" => args.mono.background = Some(next(&mut i, a)?),
             "--foreground-class" => args.mono.foreground_class = Some(next(&mut i, a)?),

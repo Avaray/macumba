@@ -1743,172 +1743,248 @@ pub fn convert_color(image: &Image<'_>, config: &ColorConfig) -> Result<Output, 
     let mut mono_config = config.mono.clone();
     mono_config.canvas_size = config.canvas_size;
 
-    // (fill hex, path data, polygons); large fills first, small detail
-    // fills on top, outline last.
-    let mut layers: Vec<(String, String, Vec<Vec<Point>>)> = Vec::new();
-    let mut segment_count = 0usize;
-    let mut used_colors: Vec<String> = Vec::new();
-    let tuck_guard = erode(&foreground, w, h, 2);
-    // Layers are per connected component, drawn largest first, so a
-    // small detail component (an eye patch) lands on top of the large
-    // region it sits in (the face) instead of being cut by that
-    // region's smoothed boundary wobble. Sorting by total color area
-    // put the dark-grey arms+ears+patches under the white face and
-    // flattened the eye-patch ovals.
-    let mut components: Vec<(usize, usize, Vec<bool>)> = Vec::new();
-    for index in 0..palette.len() {
-        let mask: Vec<bool> = label_map.iter().map(|&v| v == index as i32).collect();
-        if !mask.iter().any(|&m| m) {
-            continue;
+    let (layers, segment_count, used_colors, outline_color, path_elements) = if config
+        .shared_boundaries
+    {
+        // Shared-boundary mosaic: the dilated outline becomes part
+        // of the partition, every boundary chain is fitted once
+        // and reused by both neighbours. No tuck, no clip, no
+        // independent per-region wobble.
+        let mut mosaic_label = label_map.clone();
+        for (index, &is_outline) in outline.iter().enumerate() {
+            if is_outline {
+                mosaic_label[index] = -2;
+            }
         }
-        let (labels, areas, _) = label_components(&mask, w, h, true);
-        for (component, &area) in areas.iter().enumerate() {
-            let label = (component + 1) as i32;
-            let component_mask: Vec<bool> = labels.iter().map(|&v| v == label).collect();
-            components.push((area, index, component_mask));
+        let outline_color = if outline_count > 0 {
+            let mut channels: [Vec<f64>; 3] = [Vec::new(), Vec::new(), Vec::new()];
+            for (index, &is_outline) in outline.iter().enumerate() {
+                if is_outline {
+                    let px = rgb_at(index);
+                    for c in 0..3 {
+                        channels[c].push(px[c] as f64);
+                    }
+                }
+            }
+            Some(hex(&[
+                median(&mut channels[0]),
+                median(&mut channels[1]),
+                median(&mut channels[2]),
+            ]))
+        } else {
+            None
+        };
+        let (layers, segment_count) = mosaic_layers(
+            &mosaic_label,
+            w,
+            h,
+            &palette,
+            outline_color.as_deref(),
+            &transform,
+            &mono_config,
+        );
+        let mut used_colors: Vec<String> = Vec::new();
+        for &label in &mosaic_label {
+            if label >= 0 {
+                let color = hex(&palette[label as usize]);
+                if !used_colors.contains(&color) {
+                    used_colors.push(color);
+                }
+            }
         }
-    }
-    components.sort_by_key(|&(area, _, _)| std::cmp::Reverse(area));
-    for (_area, index, mask) in components {
-        // Tuck under the outline only: dilation may enter outline
-        // pixels (so no white gap opens between fill and contour),
-        // never other fills. Dilating into neighbouring fills made
-        // thin stripes grow by tuck_pixels on both sides and merged
-        // stripe pairs separated by a thin gap (ramen noodles and the
-        // bowl pattern). Keep a 2px guard band inside the silhouette
-        // so a thin outline is not crossed (the clip below is the
-        // hard guarantee).
-        let allowed: Vec<bool> = tuck_guard
-            .iter()
-            .zip(&mask)
-            .zip(&outline)
-            .map(|((&guard, &own), &is_outline)| own || (guard && is_outline))
-            .collect();
-        let tucked = dilate_into(&mask, &allowed, w, h, config.tuck_pixels);
-        let (path, segments, polygons) = trace_mask(
-            &tucked,
+        // A hairline stroke in the fill color seals the
+        // antialiasing seam between exactly tiling neighbours.
+        let path_elements: String = layers
+                .iter()
+                .map(|(color, path, _)| {
+                    format!(
+                        "<path fill=\"{color}\" stroke=\"{color}\" stroke-width=\"0.6\" stroke-linejoin=\"round\" d=\"{path}\"/>"
+                    )
+                })
+                .collect();
+        (
+            layers,
+            segment_count,
+            used_colors,
+            outline_color,
+            path_elements,
+        )
+    } else {
+        // (fill hex, path data, polygons); large fills first, small detail
+        // fills on top, outline last.
+        let mut layers: Vec<(String, String, Vec<Vec<Point>>)> = Vec::new();
+        let mut segment_count = 0usize;
+        let mut used_colors: Vec<String> = Vec::new();
+        let tuck_guard = erode(&foreground, w, h, 2);
+        // Layers are per connected component, drawn largest first, so a
+        // small detail component (an eye patch) lands on top of the large
+        // region it sits in (the face) instead of being cut by that
+        // region's smoothed boundary wobble. Sorting by total color area
+        // put the dark-grey arms+ears+patches under the white face and
+        // flattened the eye-patch ovals.
+        let mut components: Vec<(usize, usize, Vec<bool>)> = Vec::new();
+        for index in 0..palette.len() {
+            let mask: Vec<bool> = label_map.iter().map(|&v| v == index as i32).collect();
+            if !mask.iter().any(|&m| m) {
+                continue;
+            }
+            let (labels, areas, _) = label_components(&mask, w, h, true);
+            for (component, &area) in areas.iter().enumerate() {
+                let label = (component + 1) as i32;
+                let component_mask: Vec<bool> = labels.iter().map(|&v| v == label).collect();
+                components.push((area, index, component_mask));
+            }
+        }
+        components.sort_by_key(|&(area, _, _)| std::cmp::Reverse(area));
+        for (_area, index, mask) in components {
+            // Tuck under the outline only: dilation may enter outline
+            // pixels (so no white gap opens between fill and contour),
+            // never other fills. Dilating into neighbouring fills made
+            // thin stripes grow by tuck_pixels on both sides and merged
+            // stripe pairs separated by a thin gap (ramen noodles and the
+            // bowl pattern). Keep a 2px guard band inside the silhouette
+            // so a thin outline is not crossed (the clip below is the
+            // hard guarantee).
+            let allowed: Vec<bool> = tuck_guard
+                .iter()
+                .zip(&mask)
+                .zip(&outline)
+                .map(|((&guard, &own), &is_outline)| own || (guard && is_outline))
+                .collect();
+            let tucked = dilate_into(&mask, &allowed, w, h, config.tuck_pixels);
+            let (path, segments, polygons) = trace_mask(
+                &tucked,
+                w,
+                h,
+                &transform,
+                &TraceOptions {
+                    mono_config: &mono_config,
+                    cleanup_area: config.cleanup_area,
+                    smooth_strength: 1.0,
+                    morphology: true,
+                    majority: false,
+                    snap_axis: false,
+                },
+            );
+            if path.is_empty() {
+                continue;
+            }
+            let color = hex(&palette[index]);
+            if !used_colors.contains(&color) {
+                used_colors.push(color.clone());
+            }
+            layers.push((color, path, polygons));
+            segment_count += segments;
+        }
+
+        let mut outline_color = None;
+        let mut has_outline_layer = false;
+        if outline_count > 0 {
+            let mut channels: [Vec<f64>; 3] = [Vec::new(), Vec::new(), Vec::new()];
+            for (index, &is_outline) in outline.iter().enumerate() {
+                if is_outline {
+                    let px = rgb_at(index);
+                    for c in 0..3 {
+                        channels[c].push(px[c] as f64);
+                    }
+                }
+            }
+            let median_color = [
+                median(&mut channels[0]),
+                median(&mut channels[1]),
+                median(&mut channels[2]),
+            ];
+            outline_color = Some(hex(&median_color));
+            // The outline carries the drawing. Tracing it tighter than
+            // fills made its outer edge follow the mask staircase and
+            // absorbed-fringe wobble (frayed panda arms); a looser
+            // deviation plus strong loop smoothing keeps the contour a
+            // smooth curve.
+            let outline_mono = {
+                let mut c = mono_config.clone();
+                c.optimal_curve_deviation = 0.8;
+                c
+            };
+            let (path, segments, polygons) = trace_mask(
+                &outline,
+                w,
+                h,
+                &transform,
+                &TraceOptions {
+                    mono_config: &outline_mono,
+                    cleanup_area: config.cleanup_area,
+                    smooth_strength: 4.0,
+                    morphology: false,
+                    majority: true,
+                    snap_axis: true,
+                },
+            );
+            if !path.is_empty() {
+                layers.push((outline_color.clone().expect("set above"), path, polygons));
+                has_outline_layer = true;
+                segment_count += segments;
+            }
+        }
+
+        // Hard guarantee against color peeking outside the contour: clip
+        // every fill layer to the traced foreground silhouette. Fill and
+        // outline are traced independently, so their smoothed boundaries
+        // wobble against each other by ~1px; without the clip that wobble
+        // shows as colored fringes outside the black outline, especially
+        // where the outline is thin. The outline layer itself stays
+        // unclipped on top.
+        // The clip silhouette only has to stop fills peeking outside the
+        // outline, which is drawn unclipped on top, so it is traced
+        // coarsely: it was ~9% of the file at full fidelity.
+        let clip_mono = {
+            let mut c = mono_config.clone();
+            c.optimal_curve_deviation = 2.8;
+            c.compact_precision = 0.5;
+            c
+        };
+        let (silhouette_path, _, _) = trace_mask(
+            &foreground,
             w,
             h,
             &transform,
             &TraceOptions {
-                mono_config: &mono_config,
-                cleanup_area: config.cleanup_area,
+                mono_config: &clip_mono,
+                cleanup_area: 0,
                 smooth_strength: 1.0,
-                morphology: true,
+                morphology: false,
                 majority: false,
                 snap_axis: false,
             },
         );
-        if path.is_empty() {
-            continue;
-        }
-        let color = hex(&palette[index]);
-        if !used_colors.contains(&color) {
-            used_colors.push(color.clone());
-        }
-        layers.push((color, path, polygons));
-        segment_count += segments;
-    }
-
-    let mut outline_color = None;
-    let mut has_outline_layer = false;
-    if outline_count > 0 {
-        let mut channels: [Vec<f64>; 3] = [Vec::new(), Vec::new(), Vec::new()];
-        for (index, &is_outline) in outline.iter().enumerate() {
-            if is_outline {
-                let px = rgb_at(index);
-                for c in 0..3 {
-                    channels[c].push(px[c] as f64);
-                }
-            }
-        }
-        let median_color = [
-            median(&mut channels[0]),
-            median(&mut channels[1]),
-            median(&mut channels[2]),
-        ];
-        outline_color = Some(hex(&median_color));
-        // The outline carries the drawing. Tracing it tighter than
-        // fills made its outer edge follow the mask staircase and
-        // absorbed-fringe wobble (frayed panda arms); a looser
-        // deviation plus strong loop smoothing keeps the contour a
-        // smooth curve.
-        let outline_mono = {
-            let mut c = mono_config.clone();
-            c.optimal_curve_deviation = 0.8;
-            c
+        let fill_count = layers.len() - usize::from(has_outline_layer);
+        let layer_element = |(color, path, _): &(String, String, Vec<Vec<Point>>)| {
+            format!("<path fill=\"{color}\" d=\"{path}\"/>")
         };
-        let (path, segments, polygons) = trace_mask(
-            &outline,
-            w,
-            h,
-            &transform,
-            &TraceOptions {
-                mono_config: &outline_mono,
-                cleanup_area: config.cleanup_area,
-                smooth_strength: 4.0,
-                morphology: false,
-                majority: true,
-                snap_axis: true,
-            },
-        );
-        if !path.is_empty() {
-            layers.push((outline_color.clone().expect("set above"), path, polygons));
-            has_outline_layer = true;
-            segment_count += segments;
-        }
-    }
-
-    // Hard guarantee against color peeking outside the contour: clip
-    // every fill layer to the traced foreground silhouette. Fill and
-    // outline are traced independently, so their smoothed boundaries
-    // wobble against each other by ~1px; without the clip that wobble
-    // shows as colored fringes outside the black outline, especially
-    // where the outline is thin. The outline layer itself stays
-    // unclipped on top.
-    // The clip silhouette only has to stop fills peeking outside the
-    // outline, which is drawn unclipped on top, so it is traced
-    // coarsely: it was ~9% of the file at full fidelity.
-    let clip_mono = {
-        let mut c = mono_config.clone();
-        c.optimal_curve_deviation = 2.8;
-        c.compact_precision = 0.5;
-        c
-    };
-    let (silhouette_path, _, _) = trace_mask(
-        &foreground,
-        w,
-        h,
-        &transform,
-        &TraceOptions {
-            mono_config: &clip_mono,
-            cleanup_area: 0,
-            smooth_strength: 1.0,
-            morphology: false,
-            majority: false,
-            snap_axis: false,
-        },
-    );
-    let fill_count = layers.len() - usize::from(has_outline_layer);
-    let layer_element = |(color, path, _): &(String, String, Vec<Vec<Point>>)| {
-        format!("<path fill=\"{color}\" d=\"{path}\"/>")
-    };
-    let fill_elements: String = layers[..fill_count].iter().map(layer_element).collect();
-    let outline_element: String = layers[fill_count..].iter().map(layer_element).collect();
-    let path_elements = if silhouette_path.is_empty() || fill_elements.is_empty() {
-        format!("{fill_elements}{outline_element}")
-    } else {
-        // Deterministic id from the silhouette path, so several inline
-        // Macumba SVGs on one page do not collide.
-        let mut hash: u64 = 0xcbf2_9ce4_8422_2325;
-        for byte in silhouette_path.bytes() {
-            hash ^= u64::from(byte);
-            hash = hash.wrapping_mul(0x0000_0100_0000_01b3);
-        }
-        format!(
-            "<defs><clipPath id=\"macumba-clip-{hash:016x}\"><path clip-rule=\"evenodd\" d=\"{silhouette_path}\"/></clipPath></defs><g clip-path=\"url(#macumba-clip-{hash:016x})\">{fill_elements}</g>{outline_element}"
+        let fill_elements: String = layers[..fill_count].iter().map(layer_element).collect();
+        let outline_element: String = layers[fill_count..].iter().map(layer_element).collect();
+        let path_elements = if silhouette_path.is_empty() || fill_elements.is_empty() {
+            format!("{fill_elements}{outline_element}")
+        } else {
+            // Deterministic id from the silhouette path, so several inline
+            // Macumba SVGs on one page do not collide.
+            let mut hash: u64 = 0xcbf2_9ce4_8422_2325;
+            for byte in silhouette_path.bytes() {
+                hash ^= u64::from(byte);
+                hash = hash.wrapping_mul(0x0000_0100_0000_01b3);
+            }
+            format!(
+                "<defs><clipPath id=\"macumba-clip-{hash:016x}\"><path clip-rule=\"evenodd\" d=\"{silhouette_path}\"/></clipPath></defs><g clip-path=\"url(#macumba-clip-{hash:016x})\">{fill_elements}</g>{outline_element}"
+            )
+        };
+        (
+            layers,
+            segment_count,
+            used_colors,
+            outline_color,
+            path_elements,
         )
     };
+
     let svg = format!(
         "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 {c} {c}\" fill-rule=\"evenodd\">{path_elements}</svg>\n",
         c = config.canvas_size
@@ -2051,6 +2127,637 @@ pub fn convert_color(image: &Image<'_>, config: &ColorConfig) -> Result<Output, 
     Ok(Output { svg, report })
 }
 
+// ---------------------------------------------------------------------
+// Shared-boundary (mosaic) tracing.
+//
+// The layered pipeline above traces every region mask independently:
+// majority filter, morphological closing, tuck dilation, loop
+// smoothing and curve fitting all run per mask, so the boundary
+// between two neighbouring regions is invented twice and the two
+// copies wobble against each other by a pixel or more. That wobble is
+// what Dawid kept circling: panda arm outlines with shards peeking
+// out from under the contour, lighthouse band edges shifted against
+// the source, penguin feet with an arc instead of a flat bottom. No
+// per-mask tuning can fix it, because the information "these two
+// edges are the same line" is thrown away before tracing.
+//
+// The mosaic tracer keeps that information. The classified label map
+// is a partition of the canvas; every maximal boundary chain between
+// two components (junction to junction, or a closed loop) is smoothed
+// and fitted exactly once, and both neighbouring regions reuse the
+// same fitted segments, one of them reversed. Regions tile the
+// foreground with no overlaps, no tuck, no clip and no layer peeking
+// out from under another. This is the architecture VTracer's mosaic
+// mode uses; the fitting itself (Gaussian subpixel smoothing with
+// corner protection, Schneider cubic fitting, line/ellipse
+// primitives, the Mono optimal path for closed loops) is Macumba's.
+
+type ColorLayer = (String, String, Vec<Vec<Point>>);
+type RawChain = (Vec<(i32, i32)>, usize, usize, bool);
+
+struct MosaicChain {
+    /// Fitted start point (canvas coordinates).
+    start: Point,
+    segments: Vec<crate::Segment>,
+    /// Component on the left of the fitted direction.
+    comp_left: usize,
+    /// Component on the right of the fitted direction.
+    comp_right: usize,
+    start_vertex: (i32, i32),
+    end_vertex: (i32, i32),
+    closed: bool,
+}
+
+fn reverse_segments(start: Point, segments: &[crate::Segment]) -> (Point, Vec<crate::Segment>) {
+    let mut points = vec![start];
+    for segment in segments {
+        points.push(segment.end());
+    }
+    let mut reversed = Vec::with_capacity(segments.len());
+    for (index, segment) in segments.iter().enumerate().rev() {
+        let target = points[index];
+        reversed.push(match *segment {
+            crate::Segment::Line(_) => crate::Segment::Line(target),
+            crate::Segment::Quad(control, _) => crate::Segment::Quad(control, target),
+            crate::Segment::Cubic(c1, c2, _) => crate::Segment::Cubic(c2, c1, target),
+            crate::Segment::Arc {
+                rx,
+                ry,
+                rotation_deg,
+                large_arc,
+                sweep,
+                ..
+            } => crate::Segment::Arc {
+                rx,
+                ry,
+                rotation_deg,
+                large_arc,
+                sweep: !sweep,
+                end: target,
+            },
+        });
+    }
+    (*points.last().expect("at least the start"), reversed)
+}
+
+/// Gaussian smoothing of an open chain. Endpoints are junctions shared
+/// with other chains and stay fixed; smoothing tapers near them and
+/// backs off at corners, as in `smooth_loop`.
+fn smooth_open_chain(pts: &[Point]) -> Vec<Point> {
+    let n = pts.len();
+    if n < 5 {
+        return pts.to_vec();
+    }
+    const RADIUS: isize = 9;
+    let sigma = 3.0f64;
+    let weights: Vec<f64> = (-RADIUS..=RADIUS)
+        .map(|d| (-(d as f64).powi(2) / (2.0 * sigma * sigma)).exp())
+        .collect();
+    (0..n)
+        .map(|i| {
+            if i == 0 || i == n - 1 {
+                return pts[i];
+            }
+            let (mut gx, mut gy, mut wsum) = (0.0, 0.0, 0.0);
+            for (k, d) in (-RADIUS..=RADIUS).enumerate() {
+                let j = i as isize + d;
+                if j < 0 || j >= n as isize {
+                    continue;
+                }
+                let p = pts[j as usize];
+                gx += weights[k] * p.0;
+                gy += weights[k] * p.1;
+                wsum += weights[k];
+            }
+            gx /= wsum;
+            gy /= wsum;
+            let a = pts[i.saturating_sub(4)];
+            let b = pts[(i + 4).min(n - 1)];
+            let v1 = (pts[i].0 - a.0, pts[i].1 - a.1);
+            let v2 = (b.0 - pts[i].0, b.1 - pts[i].1);
+            let len = (v1.0 * v1.0 + v1.1 * v1.1).sqrt() * (v2.0 * v2.0 + v2.1 * v2.1).sqrt();
+            let cos = if len > 0.0 {
+                ((v1.0 * v2.0 + v1.1 * v2.1) / len).clamp(-1.0, 1.0)
+            } else {
+                1.0
+            };
+            let corner = ((0.85 - cos) / 0.85).clamp(0.0, 1.0);
+            let taper = (i.min(n - 1 - i) as f64 / 6.0).min(1.0);
+            let alpha = taper * (1.0 - 0.85 * corner);
+            (
+                pts[i].0 + alpha * (gx - pts[i].0),
+                pts[i].1 + alpha * (gy - pts[i].1),
+            )
+        })
+        .collect()
+}
+
+fn cubic_at(p0: Point, p1: Point, p2: Point, p3: Point, t: f64) -> Point {
+    let mt = 1.0 - t;
+    (
+        mt.powi(3) * p0.0 + 3.0 * mt * mt * t * p1.0 + 3.0 * mt * t * t * p2.0 + t.powi(3) * p3.0,
+        mt.powi(3) * p0.1 + 3.0 * mt * mt * t * p1.1 + 3.0 * mt * t * t * p2.1 + t.powi(3) * p3.1,
+    )
+}
+
+/// Schneider cubic fit of one span with fixed endpoint tangents;
+/// returns the segment and the worst point error.
+fn fit_cubic_span(pts: &[Point], tangent0: Point, tangent1: Point) -> (crate::Segment, f64, usize) {
+    let first = pts[0];
+    let last = *pts.last().expect("non-empty span");
+    // Chord-length parameterization.
+    let mut params = vec![0.0; pts.len()];
+    for i in 1..pts.len() {
+        params[i] = params[i - 1] + (pts[i].0 - pts[i - 1].0).hypot(pts[i].1 - pts[i - 1].1);
+    }
+    let total = params[pts.len() - 1].max(1e-9);
+    for param in &mut params {
+        *param /= total;
+    }
+    // Least squares for the two control-point distances along the
+    // endpoint tangents (Schneider, Graphics Gems 1990).
+    let (mut c00, mut c01, mut c11, mut x0, mut x1) = (0.0, 0.0, 0.0, 0.0, 0.0);
+    for (p, &t) in pts.iter().zip(&params) {
+        let mt = 1.0 - t;
+        let b0 = mt.powi(3);
+        let b1 = 3.0 * mt * mt * t;
+        let b2 = 3.0 * mt * t * t;
+        let b3 = t.powi(3);
+        let a0 = (tangent0.0 * b1, tangent0.1 * b1);
+        let a1 = (tangent1.0 * b2, tangent1.1 * b2);
+        c00 += a0.0 * a0.0 + a0.1 * a0.1;
+        c01 += a0.0 * a1.0 + a0.1 * a1.1;
+        c11 += a1.0 * a1.0 + a1.1 * a1.1;
+        let rest = (
+            p.0 - (first.0 * (b0 + b1) + last.0 * (b2 + b3)),
+            p.1 - (first.1 * (b0 + b1) + last.1 * (b2 + b3)),
+        );
+        x0 += a0.0 * rest.0 + a0.1 * rest.1;
+        x1 += a1.0 * rest.0 + a1.1 * rest.1;
+    }
+    let det = c00 * c11 - c01 * c01;
+    let chord = (last.0 - first.0).hypot(last.1 - first.1);
+    let (mut alpha0, mut alpha1) = if det.abs() > 1e-12 {
+        ((x0 * c11 - x1 * c01) / det, (c00 * x1 - c01 * x0) / det)
+    } else {
+        (0.0, 0.0)
+    };
+    if alpha0 < 1e-6 || alpha1 < 1e-6 {
+        alpha0 = chord / 3.0;
+        alpha1 = chord / 3.0;
+    }
+    let control0 = (first.0 + tangent0.0 * alpha0, first.1 + tangent0.1 * alpha0);
+    let control1 = (last.0 + tangent1.0 * alpha1, last.1 + tangent1.1 * alpha1);
+    let mut worst = 0.0f64;
+    let mut worst_index = pts.len() / 2;
+    for (i, (p, &t)) in pts.iter().zip(&params).enumerate() {
+        let fitted = cubic_at(first, control0, control1, last, t);
+        let err = (p.0 - fitted.0).hypot(p.1 - fitted.1);
+        if err > worst {
+            worst = err;
+            worst_index = i;
+        }
+    }
+    (
+        crate::Segment::Cubic(control0, control1, last),
+        worst,
+        worst_index,
+    )
+}
+
+fn unit(v: Point) -> Point {
+    let len = (v.0 * v.0 + v.1 * v.1).sqrt();
+    if len <= 0.0 {
+        (1.0, 0.0)
+    } else {
+        (v.0 / len, v.1 / len)
+    }
+}
+
+fn fit_span_recursive(pts: &[Point], tolerance: f64, depth: usize, out: &mut Vec<crate::Segment>) {
+    if pts.len() < 3 {
+        out.push(crate::Segment::Line(*pts.last().expect("span end")));
+        return;
+    }
+    // Straight span: one line, however long. This is what makes a
+    // penguin foot bottom flat and a lighthouse band edge horizontal
+    // instead of a wobbling arc.
+    if let Some((segment, _cost)) = line_candidate(pts) {
+        out.push(segment);
+        return;
+    }
+    let tangent0 = unit((pts[1].0 - pts[0].0, pts[1].1 - pts[0].1));
+    let tangent1 = unit((
+        pts[pts.len() - 2].0 - pts[pts.len() - 1].0,
+        pts[pts.len() - 2].1 - pts[pts.len() - 1].1,
+    ));
+    let (segment, worst, worst_index) = fit_cubic_span(pts, tangent0, tangent1);
+    if worst <= tolerance || depth >= 10 || worst_index == 0 || worst_index >= pts.len() - 1 {
+        out.push(segment);
+        return;
+    }
+    fit_span_recursive(&pts[..=worst_index], tolerance, depth + 1, out);
+    fit_span_recursive(&pts[worst_index..], tolerance, depth + 1, out);
+}
+
+/// Fit one open boundary chain: snap long near-axis runs flat, split
+/// at corners, then line/cubic spans. Returns the (possibly snapped)
+/// start point and the segments.
+fn fit_open_chain(raw: &[Point]) -> (Point, Vec<crate::Segment>) {
+    let pts = smooth_open_chain(raw);
+    let start = pts[0];
+    let end = *pts.last().expect("chain end");
+    let length: f64 = pts
+        .windows(2)
+        .map(|pair| (pair[1].0 - pair[0].0).hypot(pair[1].1 - pair[0].1))
+        .sum();
+    // Axis snap: a long chain travelling mostly horizontally with a
+    // small vertical range is a flat edge whose raster boundary
+    // wobbles from antialiased fringe classification. Snapping the
+    // whole chain (endpoints included; the shared geometry keeps
+    // both neighbours consistent) to the median line restores the
+    // flat bottom / horizontal band edge of the source.
+    let (mut min_x, mut min_y, mut max_x, mut max_y) = (f64::MAX, f64::MAX, f64::MIN, f64::MIN);
+    for p in &pts {
+        min_x = min_x.min(p.0);
+        max_x = max_x.max(p.0);
+        min_y = min_y.min(p.1);
+        max_y = max_y.max(p.1);
+    }
+    if length >= 36.0 && max_x - min_x >= 36.0 && max_y - min_y <= 2.4 {
+        let mut ys: Vec<f64> = pts.iter().map(|p| p.1).collect();
+        let mid = median(&mut ys);
+        return ((start.0, mid), vec![crate::Segment::Line((end.0, mid))]);
+    }
+    if length >= 36.0 && max_y - min_y >= 36.0 && max_x - min_x <= 2.4 {
+        let mut xs: Vec<f64> = pts.iter().map(|p| p.0).collect();
+        let mid = median(&mut xs);
+        return ((mid, start.1), vec![crate::Segment::Line((mid, end.1))]);
+    }
+    // Split at corners so a cubic never rounds a sharp vertex away.
+    let mut splits = vec![0usize];
+    for i in 3..pts.len().saturating_sub(3) {
+        let a = pts[i - 3];
+        let b = pts[i + 3];
+        let v1 = (pts[i].0 - a.0, pts[i].1 - a.1);
+        let v2 = (b.0 - pts[i].0, b.1 - pts[i].1);
+        let len = (v1.0 * v1.0 + v1.1 * v1.1).sqrt() * (v2.0 * v2.0 + v2.1 * v2.1).sqrt();
+        if len > 0.0
+            && (v1.0 * v2.0 + v1.1 * v2.1) / len < 0.45
+            && i - *splits.last().expect("split") >= 3
+        {
+            splits.push(i);
+        }
+    }
+    splits.push(pts.len() - 1);
+    let mut segments = Vec::new();
+    for pair in splits.windows(2) {
+        fit_span_recursive(&pts[pair[0]..=pair[1]], 1.3, 0, &mut segments);
+    }
+    (start, segments)
+}
+
+/// Trace the label partition as a mosaic of shared boundaries.
+/// `label_map` holds -1 background, -2 outline, >= 0 palette index.
+/// Returns layers (color, path data, polygons) with fills first
+/// (largest first) and the outline last, plus the segment count.
+#[allow(clippy::too_many_arguments)]
+fn mosaic_layers(
+    label_map: &[i32],
+    w: usize,
+    h: usize,
+    palette: &[Rgb],
+    outline_color: Option<&str>,
+    transform: &dyn Fn(f64, f64) -> Point,
+    mono_config: &MonoConfig,
+) -> (Vec<ColorLayer>, usize) {
+    use std::collections::HashMap;
+    // Connected components per label (4-connectivity).
+    let mut comp_of = vec![usize::MAX; w * h];
+    let mut comp_label: Vec<i32> = Vec::new();
+    let mut comp_area: Vec<usize> = Vec::new();
+    for start in 0..w * h {
+        if comp_of[start] != usize::MAX {
+            continue;
+        }
+        let id = comp_label.len();
+        let label = label_map[start];
+        let mut stack = vec![start];
+        comp_of[start] = id;
+        let mut area = 0usize;
+        while let Some(index) = stack.pop() {
+            area += 1;
+            let (y, x) = (index / w, index % w);
+            for (dy, dx) in [(1isize, 0isize), (-1, 0), (0, 1), (0, -1)] {
+                let ny = y as isize + dy;
+                let nx = x as isize + dx;
+                if ny < 0 || ny >= h as isize || nx < 0 || nx >= w as isize {
+                    continue;
+                }
+                let neighbour = ny as usize * w + nx as usize;
+                if comp_of[neighbour] == usize::MAX && label_map[neighbour] == label {
+                    comp_of[neighbour] = id;
+                    stack.push(neighbour);
+                }
+            }
+        }
+        comp_label.push(label);
+        comp_area.push(area);
+    }
+    let outside = comp_label.len();
+    let comp_at = |x: isize, y: isize| -> usize {
+        if x < 0 || y < 0 || x >= w as isize || y >= h as isize {
+            outside
+        } else {
+            comp_of[y as usize * w + x as usize]
+        }
+    };
+    // Boundary edges on the pixel grid. Canonical direction east for
+    // horizontal edges (left = north pixel), south for vertical
+    // edges (left = east pixel).
+    struct Edge {
+        v0: (i32, i32),
+        v1: (i32, i32),
+        left: usize,
+        right: usize,
+    }
+    let mut edges: Vec<Edge> = Vec::new();
+    for y in 0..=h {
+        for x in 0..w {
+            let north = comp_at(x as isize, y as isize - 1);
+            let south = comp_at(x as isize, y as isize);
+            if north != south {
+                edges.push(Edge {
+                    v0: (x as i32, y as i32),
+                    v1: (x as i32 + 1, y as i32),
+                    left: north,
+                    right: south,
+                });
+            }
+        }
+    }
+    for x in 0..=w {
+        for y in 0..h {
+            let west = comp_at(x as isize - 1, y as isize);
+            let east = comp_at(x as isize, y as isize);
+            if west != east {
+                edges.push(Edge {
+                    v0: (x as i32, y as i32),
+                    v1: (x as i32, y as i32 + 1),
+                    left: east,
+                    right: west,
+                });
+            }
+        }
+    }
+    let mut incident: HashMap<(i32, i32), Vec<usize>> = HashMap::new();
+    for (index, edge) in edges.iter().enumerate() {
+        incident.entry(edge.v0).or_default().push(index);
+        incident.entry(edge.v1).or_default().push(index);
+    }
+    let pair_of = |edge: &Edge| (edge.left.min(edge.right), edge.left.max(edge.right));
+    let is_junction = |vertex: (i32, i32)| -> bool {
+        let list = &incident[&vertex];
+        list.len() != 2 || pair_of(&edges[list[0]]) != pair_of(&edges[list[1]])
+    };
+    // Extract maximal chains between junctions, then closed loops.
+    let mut visited = vec![false; edges.len()];
+    let mut raw_chains: Vec<RawChain> = Vec::new();
+    let walk = |first_edge: usize,
+                from: (i32, i32),
+                visited: &mut [bool],
+                edges: &[Edge],
+                incident: &HashMap<(i32, i32), Vec<usize>>|
+     -> (Vec<(i32, i32)>, usize, usize, bool) {
+        let pair = pair_of(&edges[first_edge]);
+        let mut points = vec![from];
+        let mut current_edge = first_edge;
+        let mut current_vertex = from;
+        // Component on the left while walking; fixed by the first
+        // edge direction, constant along the chain.
+        let first = &edges[first_edge];
+        let comp_left = if first.v0 == from {
+            first.left
+        } else {
+            first.right
+        };
+        let comp_right = if first.v0 == from {
+            first.right
+        } else {
+            first.left
+        };
+        loop {
+            visited[current_edge] = true;
+            let edge = &edges[current_edge];
+            let next_vertex = if edge.v0 == current_vertex {
+                edge.v1
+            } else {
+                edge.v0
+            };
+            points.push(next_vertex);
+            current_vertex = next_vertex;
+            if current_vertex == points[0] {
+                return (points, comp_left, comp_right, true);
+            }
+            if is_junction(current_vertex) {
+                return (points, comp_left, comp_right, false);
+            }
+            let next = incident[&current_vertex]
+                .iter()
+                .cloned()
+                .find(|&candidate| candidate != current_edge && pair_of(&edges[candidate]) == pair)
+                .expect("degree-2 vertex continues the chain");
+            current_edge = next;
+        }
+    };
+    for index in 0..edges.len() {
+        if visited[index] {
+            continue;
+        }
+        let edge = &edges[index];
+        if is_junction(edge.v0) {
+            raw_chains.push(walk(index, edge.v0, &mut visited, &edges, &incident));
+        } else if is_junction(edge.v1) {
+            raw_chains.push(walk(index, edge.v1, &mut visited, &edges, &incident));
+        }
+    }
+    for index in 0..edges.len() {
+        if !visited[index] {
+            let from = edges[index].v0;
+            raw_chains.push(walk(index, from, &mut visited, &edges, &incident));
+        }
+    }
+    // Fit every chain once.
+    let mut chains: Vec<MosaicChain> = Vec::new();
+    for (vertices, comp_left, comp_right, closed) in raw_chains {
+        let start_vertex = vertices[0];
+        let end_vertex = *vertices.last().expect("chain vertices");
+        let scaled: Vec<Point> = vertices
+            .iter()
+            .map(|&(x, y)| transform(x as f64, y as f64))
+            .collect();
+        let (start, segments) = if closed {
+            let loop_pts = &scaled[..scaled.len() - 1];
+            if loop_pts.len() < 4 {
+                continue;
+            }
+            let smoothed = smooth_loop(loop_pts, 2.0);
+            let mut chain_config = mono_config.clone();
+            chain_config.optimal_curve_deviation = chain_config.optimal_curve_deviation.max(0.7);
+            let (start, segments, _vertices, _info) = optimal_loop_path(&smoothed, &chain_config);
+            primitive_optimize(start, &segments)
+        } else {
+            fit_open_chain(&scaled)
+        };
+        if segments.is_empty() {
+            continue;
+        }
+        chains.push(MosaicChain {
+            start,
+            segments,
+            comp_left,
+            comp_right,
+            start_vertex,
+            end_vertex,
+            closed,
+        });
+    }
+    // Assemble each component's boundary loops from its chains.
+    let mut layers: Vec<ColorLayer> = Vec::new();
+    let mut segment_count = 0usize;
+    let mut order: Vec<usize> = (0..comp_label.len())
+        .filter(|&comp| comp_label[comp] != -1)
+        .collect();
+    // Fills largest first, outline components last.
+    order.sort_by_key(|&comp| (comp_label[comp] == -2, std::cmp::Reverse(comp_area[comp])));
+    for comp in order {
+        let color = if comp_label[comp] == -2 {
+            match outline_color {
+                Some(color) => color.to_string(),
+                None => continue,
+            }
+        } else {
+            hex(&palette[comp_label[comp] as usize])
+        };
+        // Oriented chain instances for this component.
+        struct Oriented {
+            start: Point,
+            segments: Vec<crate::Segment>,
+            start_vertex: (i32, i32),
+            end_vertex: (i32, i32),
+            closed: bool,
+        }
+        let mut oriented: Vec<Oriented> = Vec::new();
+        for chain in &chains {
+            if chain.comp_left == comp {
+                oriented.push(Oriented {
+                    start: chain.start,
+                    segments: chain.segments.clone(),
+                    start_vertex: chain.start_vertex,
+                    end_vertex: chain.end_vertex,
+                    closed: chain.closed,
+                });
+            } else if chain.comp_right == comp {
+                let (start, segments) = reverse_segments(chain.start, &chain.segments);
+                oriented.push(Oriented {
+                    start,
+                    segments,
+                    start_vertex: chain.end_vertex,
+                    end_vertex: chain.start_vertex,
+                    closed: chain.closed,
+                });
+            }
+        }
+        let mut path = String::new();
+        let mut polygons: Vec<Vec<Point>> = Vec::new();
+        let mut used = vec![false; oriented.len()];
+        for first in 0..oriented.len() {
+            if used[first] {
+                continue;
+            }
+            // Walk one loop.
+            let mut loop_segments: Vec<crate::Segment> = Vec::new();
+            let loop_start = oriented[first].start;
+            let loop_start_vertex = oriented[first].start_vertex;
+            let mut current = first;
+            loop {
+                used[current] = true;
+                loop_segments.extend_from_slice(&oriented[current].segments);
+                segment_count += oriented[current].segments.len();
+                if oriented[current].closed || oriented[current].end_vertex == loop_start_vertex {
+                    break;
+                }
+                let end_vertex = oriented[current].end_vertex;
+                // Successor: an unused chain starting here. At a
+                // junction several may qualify; keep the component
+                // on the same side by taking the sharpest left turn
+                // relative to the incoming direction.
+                let incoming = {
+                    let sampled =
+                        sample_segments(oriented[current].start, &oriented[current].segments);
+                    let last = *sampled.last().expect("sampled chain");
+                    let prev = sampled[sampled.len().saturating_sub(2)];
+                    unit((last.0 - prev.0, last.1 - prev.1))
+                };
+                let mut best: Option<(usize, f64)> = None;
+                for (candidate, chain) in oriented.iter().enumerate() {
+                    if used[candidate] || chain.start_vertex != end_vertex {
+                        continue;
+                    }
+                    let sampled = sample_segments(chain.start, &chain.segments);
+                    let next = sampled[1.min(sampled.len() - 1)];
+                    let outgoing = unit((next.0 - chain.start.0, next.1 - chain.start.1));
+                    // Cross product: positive = left turn (screen
+                    // coordinates, y down). Prefer the most
+                    // clockwise continuation around the component.
+                    let cross = incoming.0 * outgoing.1 - incoming.1 * outgoing.0;
+                    let dot = incoming.0 * outgoing.0 + incoming.1 * outgoing.1;
+                    let score = cross.atan2(dot);
+                    if best.map(|(_, value)| score < value).unwrap_or(true) {
+                        best = Some((candidate, score));
+                    }
+                }
+                match best {
+                    Some((next, _)) => current = next,
+                    None => break,
+                }
+            }
+            if loop_segments.is_empty() {
+                continue;
+            }
+            if mono_config.compact_path {
+                let (q_start, q_segments) =
+                    quantize_segments(loop_start, &loop_segments, mono_config.compact_precision);
+                path.push_str(&compact_path_data(
+                    q_start,
+                    &q_segments,
+                    mono_config.compact_precision,
+                ));
+                polygons.push(sample_segments(q_start, &q_segments));
+            } else {
+                path.push_str(&segments_path_data(loop_start, &loop_segments));
+                polygons.push(sample_segments(loop_start, &loop_segments));
+            }
+        }
+        if !path.is_empty() {
+            layers.push((color, path, polygons));
+        }
+    }
+    // Merge component layers of the same color into one path element:
+    // tiling regions do not care about draw order within a color, and
+    // per-component stroke attributes were a visible share of size.
+    let mut merged: Vec<ColorLayer> = Vec::new();
+    for (color, path, polygons) in layers {
+        if let Some(existing) = merged.iter_mut().find(|(c, _, _)| *c == color) {
+            existing.1.push_str(&path);
+            existing.2.extend(polygons);
+        } else {
+            merged.push((color, path, polygons));
+        }
+    }
+    (merged, segment_count)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -2109,5 +2816,40 @@ mod tests {
             .collect();
         let (_start, optimized) = primitive_optimize(corners[0], &segments);
         assert!(optimized.iter().all(|s| matches!(s, Segment::Line(_))));
+    }
+
+    #[test]
+    fn mosaic_neighbours_share_one_boundary() {
+        // Two fills sharing a straight vertical boundary: the mosaic
+        // fits that boundary once, so both regions' polygons contain
+        // the exact same boundary points (one reversed).
+        let (w, h) = (40usize, 30usize);
+        let label_map: Vec<i32> = (0..w * h)
+            .map(|index| if index % w < 20 { 0 } else { 1 })
+            .collect();
+        let palette = vec![[220.0, 40.0, 40.0], [40.0, 80.0, 220.0]];
+        let transform = |x: f64, y: f64| (x, y);
+        let (layers, _segments) = mosaic_layers(
+            &label_map,
+            w,
+            h,
+            &palette,
+            None,
+            &transform,
+            &MonoConfig::default(),
+        );
+        assert_eq!(layers.len(), 2);
+        for (_color, _path, polygons) in &layers {
+            assert_eq!(polygons.len(), 1);
+            let boundary: Vec<Point> = polygons[0]
+                .iter()
+                .cloned()
+                .filter(|p| (p.0 - 20.0).abs() < 0.01)
+                .collect();
+            assert!(boundary.len() >= 2, "shared boundary points present");
+            let ys: Vec<f64> = boundary.iter().map(|p| p.1).collect();
+            assert!(ys.iter().cloned().fold(f64::MAX, f64::min) <= 0.01);
+            assert!(ys.iter().cloned().fold(f64::MIN, f64::max) >= 29.99);
+        }
     }
 }

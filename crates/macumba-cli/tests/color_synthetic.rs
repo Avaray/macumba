@@ -111,7 +111,7 @@ fn opaque_white_background_render_back_iou() {
 }
 
 #[test]
-fn color_fills_are_clipped_to_silhouette() {
+fn color_mosaic_tiles_without_clip() {
     // Thin outline (3px at 256): the old 3px tuck reached the
     // silhouette edge and smoothing pushed color outside the contour.
     let size = 256u32;
@@ -138,19 +138,12 @@ fn color_fills_are_clipped_to_silhouette() {
         height: size,
     };
     let out = convert_color(&image, &ColorConfig::default()).unwrap();
-    assert!(
-        out.svg.contains("<clipPath id=\"macumba-clip-"),
-        "{}",
-        out.svg
-    );
-    assert!(out.svg.contains("clip-path=\"url(#macumba-clip-"));
-    // Outline layer is rendered after (outside) the clipped group.
-    let group_end = out.svg.find("</g>").expect("clipped group");
-    assert!(
-        out.svg[group_end..].contains("fill=\"#0a0a0a\""),
-        "{}",
-        out.svg
-    );
+    // Shared-boundary mosaic: the red fill and the outline ring share
+    // one fitted boundary and tile exactly, so no silhouette clip is
+    // needed to stop color peeking outside the contour.
+    assert!(!out.svg.contains("<clipPath"), "{}", out.svg);
+    assert!(out.svg.contains("fill=\"#dc2828\""), "{}", out.svg);
+    assert!(out.svg.contains("fill=\"#0a0a0a\""), "{}", out.svg);
 }
 
 /// Panda regression: a dark-grey eye patch (brightness ~53) with a
