@@ -530,6 +530,70 @@ fn erode(mask: &[bool], w: usize, h: usize, pixels: u32) -> Vec<bool> {
     shrunk
 }
 
+/// Subpixel boundary smoothing: boundary loops follow the pixel grid,
+/// so a diagonal or curved edge is a staircase and curve fitting with
+/// any tolerance either keeps the steps (jagged) or cuts across them
+/// (angular). Averaging each loop point with a Gaussian window along
+/// the loop recovers the subpixel edge the antialiased source implies.
+/// Sharp turns measured over a wider window are corners and keep most
+/// of their position; thin loops (stalks, stripes) are smoothed less
+/// so they do not shrink away.
+fn smooth_loop(pts: &[Point], strength: f64) -> Vec<Point> {
+    let n = pts.len();
+    if n < 12 || strength <= 0.0 {
+        return pts.to_vec();
+    }
+    let area = (0..n)
+        .map(|i| {
+            let next = pts[(i + 1) % n];
+            pts[i].0 * next.1 - next.0 * pts[i].1
+        })
+        .sum::<f64>()
+        .abs()
+        / 2.0;
+    let mean_width = 2.0 * area / n as f64;
+    let thin = (mean_width / 8.0).clamp(0.25, 1.0);
+    const RADIUS: isize = 7;
+    let sigma = 2.2f64;
+    let weights: Vec<f64> = (-RADIUS..=RADIUS)
+        .map(|d| (-(d as f64).powi(2) / (2.0 * sigma * sigma)).exp())
+        .collect();
+    let wsum: f64 = weights.iter().sum();
+    (0..n)
+        .map(|i| {
+            let at = |d: isize| pts[(i as isize + d).rem_euclid(n as isize) as usize];
+            let (mut gx, mut gy) = (0.0, 0.0);
+            for (k, d) in (-RADIUS..=RADIUS).enumerate() {
+                let p = at(d);
+                gx += weights[k] * p.0;
+                gy += weights[k] * p.1;
+            }
+            gx /= wsum;
+            gy /= wsum;
+            // Corner measure: heading change over a +-5 point window.
+            let a = at(-5);
+            let b = at(5);
+            let v1 = (pts[i].0 - a.0, pts[i].1 - a.1);
+            let v2 = (b.0 - pts[i].0, b.1 - pts[i].1);
+            let (l1, l2) = (
+                (v1.0 * v1.0 + v1.1 * v1.1).sqrt(),
+                (v2.0 * v2.0 + v2.1 * v2.1).sqrt(),
+            );
+            let cos = if l1 > 0.0 && l2 > 0.0 {
+                ((v1.0 * v2.0 + v1.1 * v2.1) / (l1 * l2)).clamp(-1.0, 1.0)
+            } else {
+                1.0
+            };
+            let corner = ((0.85 - cos) / 0.85).clamp(0.0, 1.0);
+            let alpha = strength * thin * (1.0 - 0.85 * corner);
+            (
+                pts[i].0 + alpha * (gx - pts[i].0),
+                pts[i].1 + alpha * (gy - pts[i].1),
+            )
+        })
+        .collect()
+}
+
 /// Trace one binary mask with the Macumba Mono core. Returns (path data,
 /// segment count, sampled polygons for render-back).
 fn trace_mask(
@@ -557,7 +621,8 @@ fn trace_mask(
         if loop_pts.len() < 4 {
             continue;
         }
-        let scaled: Vec<Point> = loop_pts.iter().map(|&(x, y)| transform(x, y)).collect();
+        let smoothed = smooth_loop(&loop_pts, 1.0);
+        let scaled: Vec<Point> = smoothed.iter().map(|&(x, y)| transform(x, y)).collect();
         let area = (0..scaled.len())
             .map(|i| {
                 let next = scaled[(i + 1) % scaled.len()];
