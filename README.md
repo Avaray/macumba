@@ -11,7 +11,7 @@ Two engines:
 - **Macumba Mono** — black-and-white silhouettes and mono-pictograms. One path, `fill="currentColor"`, `fill-rule="evenodd"`.
 - **Macumba Color** — flat color graphics with thick outlines, quantized palette, layered regions, outline on top. Work in progress, still unstable.
 
-Available as a CLI, a Rust library (`macumba-core`), a Python package (`macumba-svg`), a WASM/npm package for the browser, and an online demo: https://dav.one/macumba/
+Available as a [CLI](https://github.com/Avaray/macumba/releases), a [Rust library](https://crates.io/crates/macumba-core), a [Python package](https://pypi.org/project/macumba-svg), a [WASM/npm package](https://www.npmjs.com/package/macumba) for the browser, and an [online demo](https://dav.one/macumba/).
 
 ## Install
 

@@ -13,6 +13,10 @@ All notable changes to Macumba are documented here. The format follows [Keep a C
 
 - Unused `web/` demo scaffolding; the demo lives at dav.one/macumba/ and consumes the npm `macumba` package.
 
+### Changed
+
+- README availability sentence now links to GitHub Releases, crates.io, PyPI, npm and the online demo instead of naming packages in inline code.
+
 ## [0.2.2] - 2026-12-29
 
 ### Added
