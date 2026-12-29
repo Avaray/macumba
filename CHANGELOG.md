@@ -16,6 +16,7 @@ All notable changes to Macumba are documented here. The format follows [Keep a C
 ### Changed
 
 - README availability sentence now links to GitHub Releases, crates.io, PyPI, npm and the online demo instead of naming packages in inline code.
+- `docs/usage.md` engine-choice section now ends with recommended options: default normalization for icon sets, `--preserve-framing` to keep source composition, and `--min-region-area 100` for color.
 
 ## [0.2.2] - 2026-12-29
 
