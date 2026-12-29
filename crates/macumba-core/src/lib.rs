@@ -225,7 +225,7 @@ impl Default for ColorConfig {
             min_region_area: 100,
             semantic_detail_protection: true,
             cleanup_area: 12,
-            tuck_pixels: 3,
+            tuck_pixels: 1,
             // Region boundaries are subpixel-smoothed before tracing
             // (see color::smooth_loop), so curve fitting can be a
             // little looser than Mono without cutting corners across

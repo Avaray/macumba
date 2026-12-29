@@ -331,7 +331,7 @@ fn merge_small_regions(
                         let dominant_share = counts[target] as f64 / border_neighbours as f64;
                         let contrast = dist2(&palette[color], &palette[target]).sqrt();
                         if outline_share >= 0.75
-                            || (area >= 8 && dominant_share >= 0.8 && contrast >= 100.0)
+                            || (area >= 25 && dominant_share >= 0.6 && contrast >= 60.0)
                         {
                             protected += 1;
                             continue;
@@ -1221,6 +1221,16 @@ fn majority_mask(mask: &[bool], w: usize, h: usize) -> Vec<bool> {
     out
 }
 
+/// How one mask is traced: cleanup, loop smoothing strength, and
+/// whether majority+closing morphology runs first (fills yes, the
+/// outline no — it bridges narrow gaps and thins the contour).
+struct TraceOptions<'a> {
+    mono_config: &'a MonoConfig,
+    cleanup_area: u32,
+    smooth_strength: f64,
+    morphology: bool,
+}
+
 /// Trace one binary mask with the Macumba Mono core. Returns (path data,
 /// segment count, sampled polygons for render-back).
 fn trace_mask(
@@ -1228,8 +1238,7 @@ fn trace_mask(
     w: usize,
     h: usize,
     transform: &dyn Fn(f64, f64) -> Point,
-    mono_config: &MonoConfig,
-    cleanup_area: u32,
+    options: &TraceOptions<'_>,
 ) -> (String, usize, Vec<Vec<Point>>) {
     // Crop to the mask bounding box (plus margin for the morphology)
     // so per-component tracing does not scan the whole canvas for
@@ -1258,16 +1267,9 @@ fn trace_mask(
             .flat_map(|y| (x0..x1).map(move |x| mask[y * w + x]))
             .collect();
         let offset_transform = |x: f64, y: f64| transform(x + x0 as f64, y + y0 as f64);
-        return trace_mask_inner(
-            &cropped,
-            x1 - x0,
-            y1 - y0,
-            &offset_transform,
-            mono_config,
-            cleanup_area,
-        );
+        return trace_mask_inner(&cropped, x1 - x0, y1 - y0, &offset_transform, options);
     }
-    trace_mask_inner(mask, w, h, transform, mono_config, cleanup_area)
+    trace_mask_inner(mask, w, h, transform, options)
 }
 
 fn trace_mask_inner(
@@ -1275,15 +1277,20 @@ fn trace_mask_inner(
     w: usize,
     h: usize,
     transform: &dyn Fn(f64, f64) -> Point,
-    mono_config: &MonoConfig,
-    cleanup_area: u32,
+    options: &TraceOptions<'_>,
 ) -> (String, usize, Vec<Vec<Point>>) {
+    let mono_config = options.mono_config;
+    let cleanup_area = options.cleanup_area;
     let cleaned;
     let closed;
     let mask = if cleanup_area > 0 {
         cleaned = clean_mask(mask, w, h, cleanup_area, (cleanup_area / 2).max(4), true).0;
-        closed = close_mask(&majority_mask(&cleaned, w, h), w, h);
-        &closed
+        if options.morphology {
+            closed = close_mask(&majority_mask(&cleaned, w, h), w, h);
+            &closed
+        } else {
+            &cleaned
+        }
     } else {
         mask
     };
@@ -1297,7 +1304,7 @@ fn trace_mask_inner(
         if loop_pts.len() < 4 {
             continue;
         }
-        let smoothed = smooth_loop(&loop_pts, 1.0);
+        let smoothed = smooth_loop(&loop_pts, options.smooth_strength);
         let scaled: Vec<Point> = smoothed.iter().map(|&(x, y)| transform(x, y)).collect();
         let area = (0..scaled.len())
             .map(|i| {
@@ -1561,7 +1568,19 @@ pub fn convert_color(image: &Image<'_>, config: &ColorConfig) -> Result<Output, 
         config.semantic_detail_protection,
     );
     protected_details += protected_regions;
-    let outline: Vec<bool> = label_map.iter().map(|&v| v == -2).collect();
+    let outline_base: Vec<bool> = label_map.iter().map(|&v| v == -2).collect();
+    // The classified outline is only the darkest core; antialiased edge
+    // pixels land in neighbouring fills and peek out as a frayed fringe
+    // (panda arms). Grow the outline one pixel into foreground fills so
+    // it covers that fringe and keeps its visual width.
+    let dark_fill: Vec<bool> = (0..w * h)
+        .map(|index| {
+            foreground[index]
+                && (outline_base[index]
+                    || *rgb_at(index).iter().max().expect("three channels") <= 110)
+        })
+        .collect();
+    let outline = dilate_into(&outline_base, &dark_fill, w, h, 1);
     let outline_count = outline.iter().filter(|&&o| o).count();
 
     let (mut min_x, mut min_y, mut max_x, mut max_y) = (w, h, 0usize, 0usize);
@@ -1636,8 +1655,18 @@ pub fn convert_color(image: &Image<'_>, config: &ColorConfig) -> Result<Output, 
             .map(|((&guard, &own), &is_outline)| own || (guard && is_outline))
             .collect();
         let tucked = dilate_into(&mask, &allowed, w, h, config.tuck_pixels);
-        let (path, segments, polygons) =
-            trace_mask(&tucked, w, h, &transform, &mono_config, config.cleanup_area);
+        let (path, segments, polygons) = trace_mask(
+            &tucked,
+            w,
+            h,
+            &transform,
+            &TraceOptions {
+                mono_config: &mono_config,
+                cleanup_area: config.cleanup_area,
+                smooth_strength: 1.0,
+                morphology: true,
+            },
+        );
         if path.is_empty() {
             continue;
         }
@@ -1667,13 +1696,24 @@ pub fn convert_color(image: &Image<'_>, config: &ColorConfig) -> Result<Output, 
             median(&mut channels[2]),
         ];
         outline_color = Some(hex(&median_color));
+        // The outline carries the drawing: trace it tighter than fills
+        // so its outer edge does not wobble (panda arms).
+        let outline_mono = {
+            let mut c = mono_config.clone();
+            c.optimal_curve_deviation = 0.35;
+            c
+        };
         let (path, segments, polygons) = trace_mask(
             &outline,
             w,
             h,
             &transform,
-            &mono_config,
-            config.cleanup_area,
+            &TraceOptions {
+                mono_config: &outline_mono,
+                cleanup_area: config.cleanup_area,
+                smooth_strength: 1.8,
+                morphology: false,
+            },
         );
         if !path.is_empty() {
             layers.push((outline_color.clone().expect("set above"), path, polygons));
@@ -1698,7 +1738,18 @@ pub fn convert_color(image: &Image<'_>, config: &ColorConfig) -> Result<Output, 
         c.compact_precision = 0.5;
         c
     };
-    let (silhouette_path, _, _) = trace_mask(&foreground, w, h, &transform, &clip_mono, 0);
+    let (silhouette_path, _, _) = trace_mask(
+        &foreground,
+        w,
+        h,
+        &transform,
+        &TraceOptions {
+            mono_config: &clip_mono,
+            cleanup_area: 0,
+            smooth_strength: 1.0,
+            morphology: false,
+        },
+    );
     let fill_count = layers.len() - usize::from(has_outline_layer);
     let layer_element = |(color, path, _): &(String, String, Vec<Vec<Point>>)| {
         format!("<path fill=\"{color}\" d=\"{path}\"/>")
