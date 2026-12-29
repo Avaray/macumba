@@ -10,7 +10,7 @@ viewBox, and reports quality metrics for every conversion.
 Two engines:
 
 - **Macumba Mono** — black-and-white silhouettes and mono-pictograms.
-  One path, `fill="currentColor"`, `fill-rule="evenodd"`, Tailwind-ready.
+  One path, `fill="currentColor"`, `fill-rule="evenodd"`.
 - **Macumba Color** — flat color graphics with thick outlines,
   quantized palette, layered regions, outline on top. Work in
   progress, still unstable.
@@ -47,29 +47,13 @@ JavaScript / WebAssembly:
     await init();
     const { svg, report } = convertMono(rgba, width, height);
 
-## How it compares
+## Documentation
 
-macumba is an alternative to Potrace and VTracer for its niche, not a
-competitor as a general-purpose vectorizer: it does not try to trace
-arbitrary photos, logos or line art. It is specialized for
-mono-pictograms and flat graphics, where it adds what general tracers
-do not — AI-noise cleanup, negative-space and semantic-detail
-protection, icon normalization (`currentColor`, padding, square
-viewBox) and per-conversion quality metrics.
-
-Median results on the author's 24-image mono-pictogram set
-(512×512, same normalization for both):
-
-| tool | IoU | SVG size | path commands |
-|---|---|---|---|
-| macumba Mono | 0.9893 | 4.5 KB | 235 |
-| Potrace | 0.9914 | 6.0 KB | 190 |
-
-Potrace remains the slightly more faithful pure tracer; macumba
-produces smaller files and handles the icon-specific cleanup and
-normalization around the trace. VTracer, measured earlier on a
-22-image set, reached IoU 0.9668 at 15.0 KB median — fast and
-general, but heavier and less faithful on this kind of graphic.
+- [Usage](docs/usage.md) — installation and the CLI, Python,
+  JavaScript/WebAssembly and Rust interfaces.
+- [Comparison](docs/comparison.md) — how macumba compares to
+  Potrace and VTracer in its niche, with measured statistics and
+  examples.
 
 ## License
 

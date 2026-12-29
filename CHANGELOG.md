@@ -8,7 +8,7 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
-- README rewritten: no badges, lowercase `macumba` heading, specialized-vectorizer positioning with a Potrace/VTracer comparison table; Status and Releasing sections removed (the release process lives in AGENTS.md).
+- Documentation reorganized: outdated `docs/architecture.md` and `docs/roadmap.md` removed, new `docs/usage.md` (installation, CLI, Python, JavaScript/WebAssembly and Rust interfaces) and `docs/comparison.md` (Potrace/VTracer comparison, Mono and Color statistics, examples in `docs/images/mono/` and `docs/images/color/`); README comparison section replaced by links to the new docs and the Tailwind mention dropped.
 
 ## [0.2.1] - 2026-12-28
 
