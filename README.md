@@ -1,4 +1,4 @@
-# macumba
+# 🔮 macumba
 
 Black magic for silhouettes. macumba is a vectorizer specialized for
 mono-pictogram graphics — black-and-white character silhouettes and

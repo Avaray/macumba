@@ -1,6 +1,6 @@
 {
   "name": "macumba",
-  "version": "0.2.1",
+  "version": "0.2.2",
   "description": "Black magic for silhouettes: mono-pictogram and flat raster to clean SVG (WebAssembly).",
   "license": "MIT",
   "author": "Dawid Wasowski <contact@dav.one>",
