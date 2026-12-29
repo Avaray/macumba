@@ -11,7 +11,7 @@
 //! fill and its contour.
 
 use crate::port_a::{boundary_loops, clean_mask, label_components};
-use crate::port_b::{optimal_loop_path, rasterize_polygon, sample_segments};
+use crate::port_b::{rasterize_polygon, sample_segments};
 use crate::port_c::{compact_path_data, quantize_segments, segments_path_data};
 use crate::{round_to, ColorConfig, Engine, Error, Image, MonoConfig, Output, Point, Report};
 
@@ -576,68 +576,6 @@ fn erode(mask: &[bool], w: usize, h: usize, pixels: u32) -> Vec<bool> {
 /// Sharp turns measured over a wider window are corners and keep most
 /// of their position; thin loops (stalks, stripes) are smoothed less
 /// so they do not shrink away.
-fn smooth_loop(pts: &[Point], strength: f64) -> Vec<Point> {
-    let n = pts.len();
-    if n < 12 || strength <= 0.0 {
-        return pts.to_vec();
-    }
-    let area = (0..n)
-        .map(|i| {
-            let next = pts[(i + 1) % n];
-            pts[i].0 * next.1 - next.0 * pts[i].1
-        })
-        .sum::<f64>()
-        .abs()
-        / 2.0;
-    let mean_width = 2.0 * area / n as f64;
-    let thin = (mean_width / 8.0).clamp(0.25, 1.0);
-    const RADIUS: isize = 7;
-    let sigma = 2.2f64;
-    let weights: Vec<f64> = (-RADIUS..=RADIUS)
-        .map(|d| (-(d as f64).powi(2) / (2.0 * sigma * sigma)).exp())
-        .collect();
-    let wsum: f64 = weights.iter().sum();
-    (0..n)
-        .map(|i| {
-            let at = |d: isize| pts[(i as isize + d).rem_euclid(n as isize) as usize];
-            let (mut gx, mut gy) = (0.0, 0.0);
-            for (k, d) in (-RADIUS..=RADIUS).enumerate() {
-                let p = at(d);
-                gx += weights[k] * p.0;
-                gy += weights[k] * p.1;
-            }
-            gx /= wsum;
-            gy /= wsum;
-            // Corner measure: heading change over a +-9 point window.
-            // A narrow window reads the pixel staircase itself as
-            // corners and blocks smoothing exactly where the boundary
-            // is frayed (Potrace/VTracer detect corners on the
-            // simplified polygon, not the raw staircase).
-            let a = at(-9);
-            let b = at(9);
-            let v1 = (pts[i].0 - a.0, pts[i].1 - a.1);
-            let v2 = (b.0 - pts[i].0, b.1 - pts[i].1);
-            let (l1, l2) = (
-                (v1.0 * v1.0 + v1.1 * v1.1).sqrt(),
-                (v2.0 * v2.0 + v2.1 * v2.1).sqrt(),
-            );
-            let cos = if l1 > 0.0 && l2 > 0.0 {
-                ((v1.0 * v2.0 + v1.1 * v2.1) / (l1 * l2)).clamp(-1.0, 1.0)
-            } else {
-                1.0
-            };
-            let corner = ((0.85 - cos) / 0.85).clamp(0.0, 1.0);
-            // Cap at 1: alpha above 1 overshoots the Gaussian mean and
-            // serrates the boundary instead of smoothing it.
-            let alpha = (strength * thin * (1.0 - 0.6 * corner)).min(1.0);
-            (
-                pts[i].0 + alpha * (gx - pts[i].0),
-                pts[i].1 + alpha * (gy - pts[i].1),
-            )
-        })
-        .collect()
-}
-
 /// Intelligent path representation for Color regions.
 ///
 /// The Mono optimal-path tracer emits line/quadratic/cubic segments.
@@ -1285,7 +1223,6 @@ fn majority_mask(mask: &[bool], w: usize, h: usize) -> Vec<bool> {
 struct TraceOptions<'a> {
     mono_config: &'a MonoConfig,
     cleanup_area: u32,
-    smooth_strength: f64,
     morphology: bool,
     majority: bool,
     snap_axis: bool,
@@ -1435,8 +1372,7 @@ fn trace_mask_inner(
         if loop_pts.len() < 4 {
             continue;
         }
-        let smoothed = smooth_loop(&loop_pts, options.smooth_strength);
-        let mut scaled: Vec<Point> = smoothed.iter().map(|&(x, y)| transform(x, y)).collect();
+        let mut scaled: Vec<Point> = loop_pts.iter().map(|&(x, y)| transform(x, y)).collect();
         if options.snap_axis {
             snap_axis_runs(&mut scaled);
         }
@@ -1451,7 +1387,10 @@ fn trace_mask_inner(
         if area < 2.0 {
             continue;
         }
-        let (start, segments, _vertices, _info) = optimal_loop_path(&scaled, mono_config);
+        // VTracer stacked model: each layer's closed outline is
+        // fitted as one loop (simplify, corners, subdivision,
+        // splice splines), never pinned at mosaic junctions.
+        let (start, segments) = fit_chain_vtracer(&scaled, true);
         let (start, segments) = primitive_optimize(start, &segments);
         if mono_config.compact_path {
             let (q_start, q_segments) =
@@ -1594,7 +1533,16 @@ pub fn convert_color(image: &Image<'_>, config: &ColorConfig) -> Result<Output, 
             let px = rgb_at(index);
             let brightest = *px.iter().max().expect("three channels") as i32;
             let saturation = brightest - *px.iter().min().expect("three channels") as i32;
-            brightest <= config.outline_threshold && saturation <= config.outline_max_saturation
+            // Relative saturation too: a dark saturated fill (the
+            // ramen scallion's dark green at brightness ~55,
+            // saturation ~45) is not contour, while antialiased
+            // blends of the near-black outline with a fill are
+            // fringe, not outline either. An absolute saturation
+            // cap alone classified both as outline and the mosaic
+            // traced them as black speckles inside the green.
+            brightest <= config.outline_threshold
+                && saturation <= config.outline_max_saturation
+                && (saturation as f64) <= 18.0 + 0.35 * brightest as f64
         })
         .collect();
     // A mostly-dark graphic has no separate contour layer to extract.
@@ -1787,6 +1735,50 @@ pub fn convert_color(image: &Image<'_>, config: &ColorConfig) -> Result<Output, 
                 }
             }
         }
+        {
+            // Drop tiny outline islands (classification speckles
+            // inside a fill) into their dominant neighbour, the
+            // mosaic equivalent of the layered pipeline's
+            // cleanup_area component removal.
+            let mask: Vec<bool> = mosaic_label.iter().map(|&v| v == -2).collect();
+            let (labels, areas, _) = label_components(&mask, w, h, true);
+            for (component, &area) in areas.iter().enumerate() {
+                if area >= config.cleanup_area as usize {
+                    continue;
+                }
+                let label = (component + 1) as i32;
+                let indices: Vec<usize> = labels
+                    .iter()
+                    .enumerate()
+                    .filter(|(_, &value)| value == label)
+                    .map(|(index, _)| index)
+                    .collect();
+                let mut counts: Vec<(i32, usize)> = Vec::new();
+                for &index in &indices {
+                    let (y, x) = (index / w, index % w);
+                    for (dy, dx) in [(1isize, 0isize), (-1, 0), (0, 1), (0, -1)] {
+                        let ny = y as isize + dy;
+                        let nx = x as isize + dx;
+                        if ny < 0 || ny >= h as isize || nx < 0 || nx >= w as isize {
+                            continue;
+                        }
+                        let value = mosaic_label[ny as usize * w + nx as usize];
+                        if value != -2 {
+                            if let Some(entry) = counts.iter_mut().find(|e| e.0 == value) {
+                                entry.1 += 1;
+                            } else {
+                                counts.push((value, 1));
+                            }
+                        }
+                    }
+                }
+                if let Some(&(target, _)) = counts.iter().max_by_key(|e| e.1) {
+                    for &index in &indices {
+                        mosaic_label[index] = target;
+                    }
+                }
+            }
+        }
         let outline_color = if outline_count > 0 {
             let mut channels: [Vec<f64>; 3] = [Vec::new(), Vec::new(), Vec::new()];
             for (index, &is_outline) in outline.iter().enumerate() {
@@ -1891,7 +1883,6 @@ pub fn convert_color(image: &Image<'_>, config: &ColorConfig) -> Result<Output, 
                 &TraceOptions {
                     mono_config: &mono_config,
                     cleanup_area: config.cleanup_area,
-                    smooth_strength: 1.0,
                     morphology: true,
                     majority: false,
                     snap_axis: false,
@@ -1944,7 +1935,6 @@ pub fn convert_color(image: &Image<'_>, config: &ColorConfig) -> Result<Output, 
                 &TraceOptions {
                     mono_config: &outline_mono,
                     cleanup_area: config.cleanup_area,
-                    smooth_strength: 4.0,
                     morphology: false,
                     majority: true,
                     snap_axis: true,
@@ -1981,7 +1971,6 @@ pub fn convert_color(image: &Image<'_>, config: &ColorConfig) -> Result<Output, 
             &TraceOptions {
                 mono_config: &clip_mono,
                 cleanup_area: 0,
-                smooth_strength: 1.0,
                 morphology: false,
                 majority: false,
                 snap_axis: false,
@@ -2231,56 +2220,475 @@ fn reverse_segments(start: Point, segments: &[crate::Segment]) -> (Point, Vec<cr
     (*points.last().expect("at least the start"), reversed)
 }
 
-/// Gaussian smoothing of an open chain. Endpoints are junctions shared
-/// with other chains and stay fixed; smoothing tapers near them and
-/// backs off at corners, as in `smooth_loop`.
-fn smooth_open_chain(pts: &[Point]) -> Vec<Point> {
+/// VTracer-model chain fitting (visioncortex `SubdivideSmooth`, the
+/// spline backend that makes VTracer's contours look clean):
+///
+/// 1. Simplify the raw lattice chain into a polygon first
+///    (staircase/penalty-limited chords, tolerance 1.0). The teeth
+///    left by antialiased fringe classification die here, before any
+///    curve fitting sees them.
+/// 2. Detect corners on the *simplified* polygon (adjacent-segment
+///    angle >= 60 degrees), never on the raw staircase.
+/// 3. 4-point subdivision smoothing (outset ratio 8, segments split
+///    until <= 4 px, corners preserved with the 3-point scheme).
+///    Original polygon vertices stay put; inserted midpoints carry
+///    the smoothing.
+/// 4. Splice points at inflections, corners, and every 45 degrees of
+///    accumulated turning; each splice span becomes one loose
+///    least-squares cubic (Schneider), a straight line when the span
+///    is straight, or an elliptical arc via `primitive_optimize` on
+///    closed loops.
+///
+/// The previous fitter Gaussian-smoothed the raw chain and fitted it
+/// to 0.6 px with corner protection measured on the staircase: the
+/// protection blocked smoothing exactly where the boundary was
+/// frayed, so panda arms kept their shards no matter the tuning.
+/// VTracer's order of operations is the fix: simplify first, then
+/// corners, then a loose spline.
+fn simplify_chain(raw: &[Point], closed: bool, tolerance: f64) -> Vec<Point> {
+    let mut pts: Vec<Point> = Vec::with_capacity(raw.len() + 1);
+    for &p in raw {
+        if pts.last().map(|&q| q != p).unwrap_or(true) {
+            pts.push(p);
+        }
+    }
+    if closed && pts.len() > 1 && pts.first() != pts.last() {
+        pts.push(pts[0]);
+    }
+    let n = pts.len();
+    if n < 3 {
+        return pts;
+    }
+    // Penalty of replacing the run a..c by its chord, measured at b:
+    // triangle area squared over chord length (visioncortex
+    // `evaluate_penalty`). A run survives while every penalty stays
+    // below the tolerance.
+    let penalty = |a: Point, b: Point, c: Point| -> f64 {
+        let l1 = (a.0 - b.0).hypot(a.1 - b.1);
+        let l2 = (b.0 - c.0).hypot(b.1 - c.1);
+        let l3 = (c.0 - a.0).hypot(c.1 - a.1);
+        if l3 <= 0.0 {
+            return f64::INFINITY;
+        }
+        let s = (l1 + l2 + l3) / 2.0;
+        let area_sq = (s * (s - l1) * (s - l2) * (s - l3)).max(0.0);
+        area_sq / l3
+    };
+    // Tolerance is a parameter: long boundaries carry 2-4 px
+    // classification teeth the chord penalty must cut across
+    // (panda arms, tolerance 2.5), while small detail loops keep
+    // VTracer's faithful 1.0 so a lighthouse window stays a window.
+    let mut result = vec![pts[0]];
+    let mut last = 0usize;
+    for i in 1..n {
+        if i == last + 1 {
+            continue;
+        }
+        let worst = (last + 1..i)
+            .map(|k| penalty(pts[last], pts[k], pts[i]))
+            .fold(0.0f64, f64::max);
+        if worst >= tolerance {
+            last = i - 1;
+            result.push(pts[last]);
+        }
+    }
+    if result.last() != Some(&pts[n - 1]) {
+        result.push(pts[n - 1]);
+    }
+    result
+}
+
+fn chain_corners(pts: &[Point], closed: bool) -> Vec<bool> {
+    let n = pts.len();
+    let mut corners = vec![false; n];
+    if n < 3 {
+        return corners;
+    }
+    // 60 degrees, VTracer's corner_threshold default.
+    const THRESHOLD: f64 = std::f64::consts::PI / 3.0;
+    for i in 0..n {
+        if !closed && (i == 0 || i == n - 1) {
+            corners[i] = true;
+            continue;
+        }
+        let prev = if i == 0 { n - 1 } else { i - 1 };
+        let next = (i + 1) % n;
+        let v1 = (pts[i].0 - pts[prev].0, pts[i].1 - pts[prev].1);
+        let v2 = (pts[next].0 - pts[i].0, pts[next].1 - pts[i].1);
+        let (l1, l2) = (v1.0.hypot(v1.1), v2.0.hypot(v2.1));
+        if l1 <= 0.0 || l2 <= 0.0 {
+            continue;
+        }
+        let cos = ((v1.0 * v2.0 + v1.1 * v2.1) / (l1 * l2)).clamp(-1.0, 1.0);
+        if cos.acos() >= THRESHOLD && l1.min(l2) >= 5.0 {
+            corners[i] = true;
+        }
+    }
+    corners
+}
+
+/// Chaikin corner cutting on the simplified polygon, corners and
+/// open endpoints preserved. VTracer removes the pixel staircase
+/// before smoothing (`remove_staircase` keeps only the convex
+/// staircase corners); our chains have no single clockwise flag, so
+/// corner cutting does the equivalent job: classification teeth
+/// (1-2 px) are cut away while real corners survive. Without this
+/// step the splice detector reads every tooth as an inflection and
+/// the spline faithfully reproduces the fraying.
+fn chaikin_chain(pts: &[Point], corners: &[bool], closed: bool) -> (Vec<Point>, Vec<bool>) {
+    let mut path = pts.to_vec();
+    let mut flags = corners.to_vec();
+    for _ in 0..2 {
+        let n = path.len();
+        if n < 3 {
+            break;
+        }
+        let mut new_path: Vec<Point> = Vec::with_capacity(n * 2);
+        let mut new_flags: Vec<bool> = Vec::with_capacity(n * 2);
+        let segments = if closed { n } else { n - 1 };
+        for i in 0..segments {
+            let a = path[i];
+            let b = path[(i + 1) % n];
+            if i == 0 || flags[i] {
+                new_path.push(a);
+                new_flags.push(flags[i]);
+            }
+            new_path.push((a.0 * 0.75 + b.0 * 0.25, a.1 * 0.75 + b.1 * 0.25));
+            new_flags.push(false);
+            new_path.push((a.0 * 0.25 + b.0 * 0.75, a.1 * 0.25 + b.1 * 0.75));
+            new_flags.push(false);
+        }
+        if !closed {
+            new_path.push(path[n - 1]);
+            new_flags.push(flags[n - 1]);
+        }
+        path = new_path;
+        flags = new_flags;
+    }
+    (path, flags)
+}
+
+/// 4-point subdivision smoothing with corner preservation
+/// (visioncortex `subdivide_keep_corners`, outset ratio 8).
+fn subdivide_chain(pts: &[Point], corners: &[bool], closed: bool) -> (Vec<Point>, Vec<bool>) {
+    const OUTSET_RATIO: f64 = 8.0;
+    const SEGMENT_LENGTH: f64 = 4.0;
+    let mut path = pts.to_vec();
+    let mut corner_flags = corners.to_vec();
+    for _ in 0..10 {
+        let n = path.len();
+        if n < 2 {
+            break;
+        }
+        let mut new_path: Vec<Point> = Vec::with_capacity(n * 2);
+        let mut new_corners: Vec<bool> = Vec::with_capacity(n * 2);
+        let mut can_terminate = true;
+        for i in 0..n {
+            new_path.push(path[i]);
+            new_corners.push(corner_flags[i]);
+            if !closed && i == n - 1 {
+                continue;
+            }
+            let j = (i + 1) % n;
+            let length_curr = (path[j].0 - path[i].0).hypot(path[j].1 - path[i].1);
+            if length_curr <= SEGMENT_LENGTH {
+                continue;
+            }
+            let mut prev = if closed {
+                if i == 0 {
+                    n - 1
+                } else {
+                    i - 1
+                }
+            } else if i == 0 {
+                i
+            } else {
+                i - 1
+            };
+            let mut next = if closed {
+                (j + 1) % n
+            } else if j == n - 1 {
+                j
+            } else {
+                j + 1
+            };
+            let length_prev = (path[i].0 - path[prev].0).hypot(path[i].1 - path[prev].1);
+            let length_next = (path[next].0 - path[j].0).hypot(path[next].1 - path[j].1);
+            if length_prev / length_curr >= 2.0 || length_next / length_curr >= 2.0 {
+                continue;
+            }
+            if corner_flags[i] {
+                prev = i;
+            }
+            if corner_flags[j] {
+                next = j;
+            }
+            if prev == i && next == j {
+                continue;
+            }
+            let mid_out = ((path[i].0 + path[j].0) / 2.0, (path[i].1 + path[j].1) / 2.0);
+            let mid_in = (
+                (path[prev].0 + path[next].0) / 2.0,
+                (path[prev].1 + path[next].1) / 2.0,
+            );
+            let vector = (mid_out.0 - mid_in.0, mid_out.1 - mid_in.1);
+            let magnitude = vector.0.hypot(vector.1);
+            let new_point = if magnitude < f64::EPSILON {
+                mid_out
+            } else {
+                let step = magnitude / OUTSET_RATIO;
+                (
+                    mid_out.0 + vector.0 / magnitude * step,
+                    mid_out.1 + vector.1 / magnitude * step,
+                )
+            };
+            if (new_point.0 - path[i].0).hypot(new_point.1 - path[i].1) > SEGMENT_LENGTH
+                || (path[j].0 - new_point.0).hypot(path[j].1 - new_point.1) > SEGMENT_LENGTH
+            {
+                can_terminate = false;
+            }
+            new_path.push(new_point);
+            new_corners.push(false);
+        }
+        path = new_path;
+        corner_flags = new_corners;
+        if can_terminate {
+            break;
+        }
+    }
+    (path, corner_flags)
+}
+
+/// Taubin lambda/mu smoothing of the subdivided chain points,
+/// corners and open endpoints pinned. Splice points must not sit
+/// on classification teeth: interpolating them (Catmull-Rom) or
+/// fitting them tightly reproduces the teeth as wobble at every
+/// splice join, which is exactly the frayed panda-arm outline.
+/// Taubin smoothing removes the teeth without the shrinkage of
+/// plain Laplacian/Gaussian smoothing, so thin features and small
+/// details keep their size.
+fn taubin_smooth(pts: &[Point], corners: &[bool], closed: bool, iterations: usize) -> Vec<Point> {
     let n = pts.len();
     if n < 5 {
         return pts.to_vec();
     }
-    const RADIUS: isize = 9;
-    let sigma = 3.0f64;
-    let weights: Vec<f64> = (-RADIUS..=RADIUS)
-        .map(|d| (-(d as f64).powi(2) / (2.0 * sigma * sigma)).exp())
-        .collect();
-    (0..n)
-        .map(|i| {
-            if i == 0 || i == n - 1 {
-                return pts[i];
-            }
-            let (mut gx, mut gy, mut wsum) = (0.0, 0.0, 0.0);
-            for (k, d) in (-RADIUS..=RADIUS).enumerate() {
-                let j = i as isize + d;
-                if j < 0 || j >= n as isize {
+    let pinned = |i: usize| corners[i] || (!closed && (i == 0 || i == n - 1));
+    let mut path = pts.to_vec();
+    for _ in 0..iterations {
+        for factor in [0.5f64, -0.53] {
+            let src = path.clone();
+            for i in 0..n {
+                if pinned(i) {
                     continue;
                 }
-                let p = pts[j as usize];
-                gx += weights[k] * p.0;
-                gy += weights[k] * p.1;
-                wsum += weights[k];
+                let prev = if i == 0 {
+                    if closed {
+                        src[n - 1]
+                    } else {
+                        src[i]
+                    }
+                } else {
+                    src[i - 1]
+                };
+                let next = if i == n - 1 {
+                    if closed {
+                        src[0]
+                    } else {
+                        src[i]
+                    }
+                } else {
+                    src[i + 1]
+                };
+                let mid = ((prev.0 + next.0) / 2.0, (prev.1 + next.1) / 2.0);
+                path[i] = (
+                    src[i].0 + factor * (mid.0 - src[i].0),
+                    src[i].1 + factor * (mid.1 - src[i].1),
+                );
             }
-            gx /= wsum;
-            gy /= wsum;
-            let a = pts[i.saturating_sub(9)];
-            let b = pts[(i + 9).min(n - 1)];
-            let v1 = (pts[i].0 - a.0, pts[i].1 - a.1);
-            let v2 = (b.0 - pts[i].0, b.1 - pts[i].1);
-            let len = (v1.0 * v1.0 + v1.1 * v1.1).sqrt() * (v2.0 * v2.0 + v2.1 * v2.1).sqrt();
-            let cos = if len > 0.0 {
-                ((v1.0 * v2.0 + v1.1 * v2.1) / len).clamp(-1.0, 1.0)
+        }
+    }
+    path
+}
+
+/// Splice points: inflections, corners, and every 45 degrees of
+/// accumulated turning (VTracer's splice_threshold default).
+fn splice_points(pts: &[Point], corners: &[bool], closed: bool) -> Vec<bool> {
+    let n = pts.len();
+    let mut splice = vec![false; n];
+    if n < 3 {
+        return splice;
+    }
+    const THRESHOLD: f64 = std::f64::consts::PI / 4.0;
+    let mut increasing: Option<bool> = None;
+    let mut accumulated = 0.0f64;
+    for i in 0..n {
+        if !closed && (i == 0 || i == n - 1) {
+            splice[i] = true;
+            accumulated = 0.0;
+            continue;
+        }
+        if corners[i] {
+            splice[i] = true;
+        }
+        let prev = if i == 0 { n - 1 } else { i - 1 };
+        let next = (i + 1) % n;
+        let v1 = (pts[i].0 - pts[prev].0, pts[i].1 - pts[prev].1);
+        let v2 = (pts[next].0 - pts[i].0, pts[next].1 - pts[i].1);
+        if v1.0.hypot(v1.1) <= 0.0 || v2.0.hypot(v2.1) <= 0.0 {
+            continue;
+        }
+        let cross = v1.0 * v2.1 - v1.1 * v2.0;
+        let dot = v1.0 * v2.0 + v1.1 * v2.1;
+        let diff = cross.atan2(dot);
+        let current = diff >= 0.0;
+        match increasing {
+            None => increasing = Some(current),
+            Some(previous) if previous != current && diff.abs() > 0.12 => {
+                splice[i] = true;
+                increasing = Some(current);
+            }
+            _ => {}
+        }
+        accumulated += diff;
+        if accumulated.abs() >= THRESHOLD {
+            splice[i] = true;
+        }
+        if splice[i] {
+            accumulated = 0.0;
+        }
+    }
+    splice
+}
+
+/// Fit one boundary chain (open, junction to junction, or a closed
+/// loop without the repeated first point) with the VTracer model:
+/// simplify, corners, subdivision, splice spans, loose cubics.
+fn fit_chain_vtracer(raw: &[Point], closed: bool) -> (Point, Vec<crate::Segment>) {
+    let simplified = simplify_chain(raw, closed, if raw.len() < 120 { 1.0 } else { 2.5 });
+    // Closed loops carry a repeated first point after simplification;
+    // work on the ring itself.
+    let ring: Vec<Point> = if closed && simplified.len() > 1 {
+        simplified[..simplified.len() - 1].to_vec()
+    } else {
+        simplified
+    };
+    if ring.len() < 2 {
+        return (raw[0], Vec::new());
+    }
+    if ring.len() == 2 {
+        return (ring[0], vec![crate::Segment::Line(ring[1])]);
+    }
+    let corners = chain_corners(&ring, closed);
+    let (cut, cut_flags) = chaikin_chain(&ring, &corners, closed);
+    let (subdivided, corner_flags) = subdivide_chain(&cut, &cut_flags, closed);
+    let pts = taubin_smooth(
+        &subdivided,
+        &corner_flags,
+        closed,
+        if subdivided.len() < 80 { 8 } else { 40 },
+    );
+    let mut splice = splice_points(&pts, &corner_flags, closed);
+    splice[0] = true;
+    if !closed {
+        let last = splice.len() - 1;
+        splice[last] = true;
+    }
+    let cuts: Vec<usize> = splice
+        .iter()
+        .enumerate()
+        .filter(|(_, &cut)| cut)
+        .map(|(i, _)| i)
+        .collect();
+    let n = pts.len();
+    let mut segments = Vec::new();
+    // Loose spline tolerance: VTracer fits splice spans with a
+    // max_error of 10 in flo-curves units, far looser than a faithful
+    // trace. 1.4 px worst-point error is the equivalent that keeps
+    // the curve on the drawing while letting it iron out the
+    // classification teeth the polygon simplification left behind.
+    const TOLERANCE: f64 = 2.0;
+    let span_count = if closed { cuts.len() } else { cuts.len() - 1 };
+    for span in 0..span_count {
+        let from = cuts[span];
+        let to = if closed {
+            cuts[(span + 1) % cuts.len()]
+        } else {
+            cuts[span + 1]
+        };
+        let mut span_pts: Vec<Point> = Vec::new();
+        let mut index = from;
+        loop {
+            span_pts.push(pts[index]);
+            if index == to && span_pts.len() > 1 {
+                break;
+            }
+            index = (index + 1) % n;
+            if span_pts.len() > n + 1 {
+                break;
+            }
+        }
+        if span_pts.len() < 2 {
+            continue;
+        }
+        if span_pts.len() == 2 {
+            segments.push(crate::Segment::Line(span_pts[1]));
+            continue;
+        }
+        if let Some((segment, _cost)) = line_candidate(&span_pts) {
+            segments.push(segment);
+            continue;
+        }
+        // Catmull-Rom through the splice points: tangents come from
+        // neighbouring splice points, so consecutive cubics join
+        // C1-smooth. Fixed data tangents per span (Schneider) left
+        // a visible facet at every splice join on long curves
+        // (panda arms). Corners get one-sided tangents so the
+        // corner stays sharp. If the Catmull-Rom curve strays too
+        // far from the span points, fall back to the recursive
+        // Schneider fit for that span.
+        let splice_point = |offset: isize| -> Point {
+            let count = cuts.len() as isize;
+            let index = if closed {
+                cuts[(span as isize + offset).rem_euclid(count) as usize]
             } else {
-                1.0
+                cuts[(span as isize + offset).clamp(0, count - 1) as usize]
             };
-            let corner = ((0.85 - cos) / 0.85).clamp(0.0, 1.0);
-            let taper = (i.min(n - 1 - i) as f64 / 6.0).min(1.0);
-            let alpha = taper * (1.0 - 0.6 * corner);
-            (
-                pts[i].0 + alpha * (gx - pts[i].0),
-                pts[i].1 + alpha * (gy - pts[i].1),
-            )
-        })
-        .collect()
+            pts[index]
+        };
+        let p0 = span_pts[0];
+        let p1 = *span_pts.last().expect("span end");
+        let corner0 = corner_flags[from];
+        let corner1 = corner_flags[to];
+        let control0 = if corner0 {
+            (p0.0 + (p1.0 - p0.0) / 3.0, p0.1 + (p1.1 - p0.1) / 3.0)
+        } else {
+            let prev = splice_point(-1);
+            (p0.0 + (p1.0 - prev.0) / 6.0, p0.1 + (p1.1 - prev.1) / 6.0)
+        };
+        let control1 = if corner1 {
+            (p1.0 - (p1.0 - p0.0) / 3.0, p1.1 - (p1.1 - p0.1) / 3.0)
+        } else {
+            let next = splice_point(2);
+            (p1.0 - (next.0 - p0.0) / 6.0, p1.1 - (next.1 - p0.1) / 6.0)
+        };
+        let segment = crate::Segment::Cubic(control0, control1, p1);
+        let sampled = sample_one_segment(p0, segment);
+        let deviation = span_pts
+            .iter()
+            .map(|&point| {
+                sampled
+                    .iter()
+                    .map(|&q| (point.0 - q.0).hypot(point.1 - q.1))
+                    .fold(f64::MAX, f64::min)
+            })
+            .fold(0.0f64, f64::max);
+        if deviation <= TOLERANCE {
+            segments.push(segment);
+        } else {
+            fit_span_recursive(&span_pts, TOLERANCE, 0, &mut segments);
+        }
+    }
+    (pts[0], segments)
 }
 
 fn cubic_at(p0: Point, p1: Point, p2: Point, p3: Point, t: f64) -> Point {
@@ -2377,12 +2785,42 @@ fn fit_span_recursive(pts: &[Point], tolerance: f64, depth: usize, out: &mut Vec
         out.push(segment);
         return;
     }
-    let k = (pts.len() / 4).clamp(2, 6);
-    let tangent0 = unit((pts[k].0 - pts[0].0, pts[k].1 - pts[0].1));
-    let tangent1 = unit((
-        pts[pts.len() - 1 - k].0 - pts[pts.len() - 1].0,
-        pts[pts.len() - 1 - k].1 - pts[pts.len() - 1].1,
-    ));
+    // Tangents from an arc window of ~10 px: a few subdivided
+    // points span only 4-8 px and their direction still carries
+    // classification teeth, which kinks the fitted cubic.
+    let tangent_at = |from_start: bool| -> Point {
+        let (origin, mut travelled) = if from_start {
+            (pts[0], 0.0)
+        } else {
+            (*pts.last().expect("span end"), 0.0)
+        };
+        let mut target = if from_start {
+            pts[1]
+        } else {
+            pts[pts.len() - 2]
+        };
+        if from_start {
+            for pair in pts.windows(2) {
+                travelled += (pair[1].0 - pair[0].0).hypot(pair[1].1 - pair[0].1);
+                target = pair[1];
+                if travelled >= 10.0 {
+                    break;
+                }
+            }
+            unit((target.0 - origin.0, target.1 - origin.1))
+        } else {
+            for pair in pts.windows(2).rev() {
+                travelled += (pair[1].0 - pair[0].0).hypot(pair[1].1 - pair[0].1);
+                target = pair[0];
+                if travelled >= 10.0 {
+                    break;
+                }
+            }
+            unit((target.0 - origin.0, target.1 - origin.1))
+        }
+    };
+    let tangent0 = tangent_at(true);
+    let tangent1 = tangent_at(false);
     let (segment, worst, worst_index) = fit_cubic_span(pts, tangent0, tangent1);
     if worst <= tolerance || depth >= 10 || worst_index == 0 || worst_index >= pts.len() - 1 {
         out.push(segment);
@@ -2392,14 +2830,12 @@ fn fit_span_recursive(pts: &[Point], tolerance: f64, depth: usize, out: &mut Vec
     fit_span_recursive(&pts[worst_index..], tolerance, depth + 1, out);
 }
 
-/// Fit one open boundary chain: snap long near-axis runs flat, split
-/// at corners, then line/cubic spans. Returns the (possibly snapped)
-/// start point and the segments.
+/// Fit one open boundary chain: snap long near-axis runs flat, then
+/// the VTracer-model spline fit.
 fn fit_open_chain(raw: &[Point]) -> (Point, Vec<crate::Segment>) {
-    let pts = smooth_open_chain(raw);
-    let start = pts[0];
-    let end = *pts.last().expect("chain end");
-    let length: f64 = pts
+    let start = raw[0];
+    let end = *raw.last().expect("chain end");
+    let length: f64 = raw
         .windows(2)
         .map(|pair| (pair[1].0 - pair[0].0).hypot(pair[1].1 - pair[0].1))
         .sum();
@@ -2410,43 +2846,23 @@ fn fit_open_chain(raw: &[Point]) -> (Point, Vec<crate::Segment>) {
     // both neighbours consistent) to the median line restores the
     // flat bottom / horizontal band edge of the source.
     let (mut min_x, mut min_y, mut max_x, mut max_y) = (f64::MAX, f64::MAX, f64::MIN, f64::MIN);
-    for p in &pts {
+    for p in raw {
         min_x = min_x.min(p.0);
         max_x = max_x.max(p.0);
         min_y = min_y.min(p.1);
         max_y = max_y.max(p.1);
     }
     if length >= 36.0 && max_x - min_x >= 36.0 && max_y - min_y <= 2.4 {
-        let mut ys: Vec<f64> = pts.iter().map(|p| p.1).collect();
+        let mut ys: Vec<f64> = raw.iter().map(|p| p.1).collect();
         let mid = median(&mut ys);
         return ((start.0, mid), vec![crate::Segment::Line((end.0, mid))]);
     }
     if length >= 36.0 && max_y - min_y >= 36.0 && max_x - min_x <= 2.4 {
-        let mut xs: Vec<f64> = pts.iter().map(|p| p.0).collect();
+        let mut xs: Vec<f64> = raw.iter().map(|p| p.0).collect();
         let mid = median(&mut xs);
         return ((mid, start.1), vec![crate::Segment::Line((mid, end.1))]);
     }
-    // Split at corners so a cubic never rounds a sharp vertex away.
-    let mut splits = vec![0usize];
-    for i in 3..pts.len().saturating_sub(3) {
-        let a = pts[i - 3];
-        let b = pts[i + 3];
-        let v1 = (pts[i].0 - a.0, pts[i].1 - a.1);
-        let v2 = (b.0 - pts[i].0, b.1 - pts[i].1);
-        let len = (v1.0 * v1.0 + v1.1 * v1.1).sqrt() * (v2.0 * v2.0 + v2.1 * v2.1).sqrt();
-        if len > 0.0
-            && (v1.0 * v2.0 + v1.1 * v2.1) / len < 0.45
-            && i - *splits.last().expect("split") >= 3
-        {
-            splits.push(i);
-        }
-    }
-    splits.push(pts.len() - 1);
-    let mut segments = Vec::new();
-    for pair in splits.windows(2) {
-        fit_span_recursive(&pts[pair[0]..=pair[1]], 0.6, 0, &mut segments);
-    }
-    (start, segments)
+    fit_chain_vtracer(raw, false)
 }
 
 /// Trace the label partition as a mosaic of shared boundaries.
@@ -2633,10 +3049,7 @@ fn mosaic_layers(
             if loop_pts.len() < 4 {
                 continue;
             }
-            let smoothed = smooth_loop(loop_pts, 2.0);
-            let mut chain_config = mono_config.clone();
-            chain_config.optimal_curve_deviation = chain_config.optimal_curve_deviation.max(0.7);
-            let (start, segments, _vertices, _info) = optimal_loop_path(&smoothed, &chain_config);
+            let (start, segments) = fit_chain_vtracer(loop_pts, true);
             primitive_optimize(start, &segments)
         } else {
             fit_open_chain(&scaled)
