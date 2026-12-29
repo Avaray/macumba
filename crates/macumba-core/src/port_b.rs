@@ -211,6 +211,41 @@ pub(crate) fn segment_endpoint_tangents(
                 (end.0 - control2.0, end.1 - control2.1),
                 end,
             ),
+            Segment::Arc {
+                rx,
+                ry,
+                rotation_deg,
+                large_arc,
+                sweep,
+                end,
+            } => {
+                let sampled =
+                    crate::arc_center(current, rx, ry, rotation_deg, large_arc, sweep, end)
+                        .map(|(center, start_angle, sweep_angle)| {
+                            (
+                                crate::arc_point(
+                                    center,
+                                    rx,
+                                    ry,
+                                    rotation_deg,
+                                    start_angle + sweep_angle * 0.05,
+                                ),
+                                crate::arc_point(
+                                    center,
+                                    rx,
+                                    ry,
+                                    rotation_deg,
+                                    start_angle + sweep_angle * 0.95,
+                                ),
+                            )
+                        })
+                        .unwrap_or((end, current));
+                (
+                    (sampled.0 .0 - current.0, sampled.0 .1 - current.1),
+                    (end.0 - sampled.1 .0, end.1 - sampled.1 .1),
+                    end,
+                )
+            }
         };
         outgoing.push(direction_angle(out_vector));
         incoming.push(direction_angle(in_vector));
@@ -1523,6 +1558,28 @@ pub(crate) fn sample_segments(start: Point, segments: &[Segment]) -> Vec<Point> 
             Segment::Cubic(control1, control2, end) => {
                 let sampled = cubic_samples(current, control1, control2, end, 24);
                 points.extend_from_slice(&sampled[1..]);
+                current = end;
+            }
+            Segment::Arc {
+                rx,
+                ry,
+                rotation_deg,
+                large_arc,
+                sweep,
+                end,
+            } => {
+                if let Some((center, start_angle, sweep_angle)) =
+                    crate::arc_center(current, rx, ry, rotation_deg, large_arc, sweep, end)
+                {
+                    let steps = ((sweep_angle.abs() / std::f64::consts::PI * 32.0).ceil() as usize)
+                        .clamp(8, 64);
+                    for step in 1..=steps {
+                        let theta = start_angle + sweep_angle * step as f64 / steps as f64;
+                        points.push(crate::arc_point(center, rx, ry, rotation_deg, theta));
+                    }
+                } else {
+                    points.push(end);
+                }
                 current = end;
             }
         }

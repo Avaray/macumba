@@ -594,6 +594,585 @@ fn smooth_loop(pts: &[Point], strength: f64) -> Vec<Point> {
         .collect()
 }
 
+/// Intelligent path representation for Color regions.
+///
+/// The Mono optimal-path tracer emits line/quadratic/cubic segments.
+/// Many flat-graphic boundaries are not free curves at all: an egg, a
+/// round head, an eye patch, a balloon are ellipses or elliptical
+/// arcs, and approximating them with cubics at a loose deviation is
+/// what makes them look angular, while a tight deviation makes them
+/// follow the pixel staircase and look frayed. This optimizer treats
+/// representation choice as a shortest-path problem over the traced
+/// segments (the same idea as the Mono optimal path, one level up):
+/// every span of consecutive segments is a candidate for replacement
+/// by a single elliptical arc (SVG `A`), a straight line, or the
+/// original segments, and dynamic programming picks the combination
+/// minimizing encoded size plus a geometric error penalty. Ellipses
+/// are fitted geometrically (Gauss-Newton on approximate point-to-
+/// ellipse distance, seeded from second moments), in the spirit of
+/// Fitzgibbon-Pilu-Fisher ellipse-specific least squares; a whole
+/// loop that lies on one ellipse becomes two arcs. Candidates must
+/// pass hard gates (RMS/max error, angular sweep, monotonic angle,
+/// tangent continuity), so non-oval boundaries keep their curves.
+#[derive(Clone, Copy)]
+struct Ellipse {
+    center: Point,
+    a: f64,
+    b: f64,
+    theta: f64,
+    rms: f64,
+    max_err: f64,
+}
+
+fn ellipse_residual(e: &Ellipse, p: Point) -> f64 {
+    let (sin_t, cos_t) = e.theta.sin_cos();
+    let dx = p.0 - e.center.0;
+    let dy = p.1 - e.center.1;
+    let x = cos_t * dx + sin_t * dy;
+    let y = -sin_t * dx + cos_t * dy;
+    let q = (x / e.a).powi(2) + (y / e.b).powi(2);
+    (q.sqrt() - 1.0) * ((e.a * e.a + e.b * e.b) / 2.0).sqrt()
+}
+
+fn fit_ellipse(points: &[Point]) -> Option<Ellipse> {
+    if points.len() < 8 {
+        return None;
+    }
+    let n = points.len() as f64;
+    let centroid = (
+        points.iter().map(|p| p.0).sum::<f64>() / n,
+        points.iter().map(|p| p.1).sum::<f64>() / n,
+    );
+    let (mut sxx, mut syy, mut sxy) = (0.0, 0.0, 0.0);
+    for p in points {
+        let dx = p.0 - centroid.0;
+        let dy = p.1 - centroid.1;
+        sxx += dx * dx / n;
+        syy += dy * dy / n;
+        sxy += dx * dy / n;
+    }
+    let theta0 = 0.5 * (2.0 * sxy).atan2(sxx - syy);
+    let (sin_t, cos_t) = theta0.sin_cos();
+    let var_a = cos_t * cos_t * sxx + 2.0 * sin_t * cos_t * sxy + sin_t * sin_t * syy;
+    let var_b = sin_t * sin_t * sxx - 2.0 * sin_t * cos_t * sxy + cos_t * cos_t * syy;
+    // Points on an ellipse boundary: variance along an axis is a^2/2
+    // for uniform angle coverage; for an arc this underestimates, and
+    // Gauss-Newton below corrects it.
+    let mut params = [
+        centroid.0,
+        centroid.1,
+        (2.0 * var_a.max(1.0)).sqrt().ln(),
+        (2.0 * var_b.max(1.0)).sqrt().ln(),
+        theta0,
+    ];
+    let make = |params: &[f64; 5]| Ellipse {
+        center: (params[0], params[1]),
+        a: params[2].exp(),
+        b: params[3].exp(),
+        theta: params[4],
+        rms: 0.0,
+        max_err: 0.0,
+    };
+    let cost = |params: &[f64; 5]| -> f64 {
+        let e = make(params);
+        points
+            .iter()
+            .map(|&p| ellipse_residual(&e, p).powi(2))
+            .sum()
+    };
+    let mut current_cost = cost(&params);
+    for _ in 0..40 {
+        // Numeric Jacobian and Levenberg-damped normal equations.
+        let e = make(&params);
+        let residuals: Vec<f64> = points.iter().map(|&p| ellipse_residual(&e, p)).collect();
+        let mut jacobian = vec![[0.0f64; 5]; points.len()];
+        for k in 0..5 {
+            let step = if k < 2 { 0.05 } else { 0.001 };
+            let mut shifted = params;
+            shifted[k] += step;
+            let shifted_e = make(&shifted);
+            for (row, &p) in jacobian.iter_mut().zip(points) {
+                row[k] = (ellipse_residual(&shifted_e, p) - ellipse_residual(&e, p)) / step;
+            }
+        }
+        let mut normal = [[0.0f64; 5]; 5];
+        let mut rhs = [0.0f64; 5];
+        for (row, &r) in jacobian.iter().zip(&residuals) {
+            for i in 0..5 {
+                rhs[i] -= row[i] * r;
+                for j in 0..5 {
+                    normal[i][j] += row[i] * row[j];
+                }
+            }
+        }
+        for (i, row) in normal.iter_mut().enumerate() {
+            row[i] += 1e-6 * row[i].abs() + 1e-9;
+        }
+        // Gaussian elimination with partial pivoting.
+        let mut aug = [[0.0f64; 6]; 5];
+        for i in 0..5 {
+            aug[i][..5].copy_from_slice(&normal[i]);
+            aug[i][5] = rhs[i];
+        }
+        let mut singular = false;
+        for col in 0..5 {
+            let pivot = (col..5)
+                .max_by(|&a, &b| {
+                    aug[a][col]
+                        .abs()
+                        .partial_cmp(&aug[b][col].abs())
+                        .expect("finite")
+                })
+                .expect("row exists");
+            if aug[pivot][col].abs() < 1e-12 {
+                singular = true;
+                break;
+            }
+            aug.swap(col, pivot);
+            for row in 0..5 {
+                if row != col {
+                    let factor = aug[row][col] / aug[col][col];
+                    for k in col..6 {
+                        aug[row][k] -= factor * aug[col][k];
+                    }
+                }
+            }
+        }
+        if singular {
+            break;
+        }
+        let mut next = params;
+        for i in 0..5 {
+            next[i] += (aug[i][5] / aug[i][i]).clamp(-20.0, 20.0);
+        }
+        let next_cost = cost(&next);
+        if next_cost < current_cost {
+            let improvement = current_cost - next_cost;
+            params = next;
+            current_cost = next_cost;
+            if improvement < 1e-9 {
+                break;
+            }
+        } else {
+            break;
+        }
+    }
+    let mut e = make(&params);
+    if !(3.0..=700.0).contains(&e.a) || !(3.0..=700.0).contains(&e.b) {
+        return None;
+    }
+    if e.a.max(e.b) / e.a.min(e.b) > 4.5 {
+        return None;
+    }
+    let errors: Vec<f64> = points
+        .iter()
+        .map(|&p| ellipse_residual(&e, p).abs())
+        .collect();
+    e.rms = (errors.iter().map(|v| v * v).sum::<f64>() / n).sqrt();
+    e.max_err = errors.iter().cloned().fold(0.0, f64::max);
+    Some(e)
+}
+
+fn ellipse_angle(e: &Ellipse, p: Point) -> f64 {
+    let (sin_t, cos_t) = e.theta.sin_cos();
+    let dx = p.0 - e.center.0;
+    let dy = p.1 - e.center.1;
+    let x = cos_t * dx + sin_t * dy;
+    let y = -sin_t * dx + cos_t * dy;
+    (y / e.b).atan2(x / e.a)
+}
+
+fn ellipse_point(e: &Ellipse, angle: f64) -> Point {
+    crate::arc_point(e.center, e.a, e.b, e.theta.to_degrees(), angle)
+}
+
+/// Arc candidate for one span of sampled points, or `None` when the
+/// span does not lie on a single ellipse cleanly enough.
+fn arc_candidate(
+    points: &[Point],
+    clockwise: bool,
+    vertex_start: Point,
+    vertex_end: Point,
+) -> Option<(crate::Segment, f64)> {
+    let start = vertex_start;
+    let end = vertex_end;
+    let chord = (end.0 - start.0).hypot(end.1 - start.1);
+    if chord < 16.0 {
+        return None;
+    }
+    let e = fit_ellipse(points)?;
+    if e.rms > 0.55 || e.max_err > 1.3 {
+        return None;
+    }
+    // The SVG arc endpoints are the segment vertices; if they lie far
+    // from the fitted ellipse the renderer rescales the radii and the
+    // arc bulges away from the boundary.
+    if ellipse_residual(&e, start).abs() > 0.8 || ellipse_residual(&e, end).abs() > 0.8 {
+        return None;
+    }
+    // Angular travel along the span must be monotonic in the loop
+    // direction and cover a meaningful sweep: this rejects spans that
+    // merely touch an ellipse at two places.
+    let sign = if clockwise { 1.0 } else { -1.0 };
+    let mut travel = 0.0;
+    let mut previous = ellipse_angle(&e, points[0]);
+    for &p in &points[1..] {
+        let angle = ellipse_angle(&e, p);
+        let mut delta = (angle - previous) * sign;
+        while delta < -std::f64::consts::PI {
+            delta += 2.0 * std::f64::consts::PI;
+        }
+        while delta > std::f64::consts::PI {
+            delta -= 2.0 * std::f64::consts::PI;
+        }
+        if delta < -0.12 {
+            return None;
+        }
+        travel += delta.max(0.0);
+        previous = angle;
+    }
+    if !(0.35..=3.9).contains(&travel) {
+        return None;
+    }
+    // Tangent continuity with the original span ends.
+    let tangent = |angle: f64| {
+        let p0 = ellipse_point(&e, angle);
+        let p1 = ellipse_point(&e, angle + sign * 0.02);
+        (p1.0 - p0.0, p1.1 - p0.1)
+    };
+    let angle_between = |u: Point, v: Point| {
+        let dot = u.0 * v.0 + u.1 * v.1;
+        let len = (u.0 * u.0 + u.1 * u.1).sqrt() * (v.0 * v.0 + v.1 * v.1).sqrt();
+        if len == 0.0 {
+            return 0.0;
+        }
+        (dot / len).clamp(-1.0, 1.0).acos().to_degrees()
+    };
+    let start_tangent = tangent(ellipse_angle(&e, start));
+    let end_tangent = tangent(ellipse_angle(&e, end));
+    let orig_start = (points[1].0 - points[0].0, points[1].1 - points[0].1);
+    let orig_end = (
+        points[points.len() - 1].0 - points[points.len() - 2].0,
+        points[points.len() - 1].1 - points[points.len() - 2].1,
+    );
+    let jump = angle_between(start_tangent, orig_start).max(angle_between(end_tangent, orig_end));
+    if jump > 70.0 {
+        return None;
+    }
+    let segment = crate::Segment::Arc {
+        rx: e.a,
+        ry: e.b,
+        rotation_deg: e.theta.to_degrees(),
+        large_arc: travel > std::f64::consts::PI,
+        sweep: clockwise,
+        end,
+    };
+    let cost = 26.0 + 140.0 * e.rms + 20.0 * e.max_err + (jump - 25.0).max(0.0) * 0.8;
+    Some((segment, cost))
+}
+
+fn line_candidate(points: &[Point]) -> Option<(crate::Segment, f64)> {
+    let start = *points.first()?;
+    let end = *points.last()?;
+    let length = (end.0 - start.0).hypot(end.1 - start.1);
+    if length < 16.0 {
+        return None;
+    }
+    let mut max_err = 0.0f64;
+    let mut sum_sq = 0.0;
+    for &p in points {
+        let err = ((end.0 - start.0) * (start.1 - p.1) - (start.0 - p.0) * (end.1 - start.1)).abs()
+            / length;
+        max_err = max_err.max(err);
+        sum_sq += err * err;
+    }
+    let rms = (sum_sq / points.len() as f64).sqrt();
+    if rms > 0.3 || max_err > 0.8 {
+        return None;
+    }
+    Some((crate::Segment::Line(end), 10.0 + 60.0 * rms))
+}
+
+fn sample_one_segment(start: Point, segment: crate::Segment) -> Vec<Point> {
+    let mut points = vec![start];
+    match segment {
+        crate::Segment::Line(end) => points.push(end),
+        crate::Segment::Quad(control, end) => {
+            for step in 1..=10 {
+                let t = step as f64 / 10.0;
+                let mt = 1.0 - t;
+                points.push((
+                    mt * mt * start.0 + 2.0 * mt * t * control.0 + t * t * end.0,
+                    mt * mt * start.1 + 2.0 * mt * t * control.1 + t * t * end.1,
+                ));
+            }
+        }
+        crate::Segment::Cubic(c1, c2, end) => {
+            for step in 1..=10 {
+                let t = step as f64 / 10.0;
+                let mt = 1.0 - t;
+                points.push((
+                    mt.powi(3) * start.0
+                        + 3.0 * mt * mt * t * c1.0
+                        + 3.0 * mt * t * t * c2.0
+                        + t.powi(3) * end.0,
+                    mt.powi(3) * start.1
+                        + 3.0 * mt * mt * t * c1.1
+                        + 3.0 * mt * t * t * c2.1
+                        + t.powi(3) * end.1,
+                ));
+            }
+        }
+        crate::Segment::Arc { end, .. } => points.push(end),
+    }
+    points
+}
+
+/// Loop area over convex-hull area: near 1 for oval blobs, lower for
+/// pointed or concave shapes that must not become ellipses.
+fn convexity(points: &[Point]) -> f64 {
+    let mut pts: Vec<Point> = points.to_vec();
+    pts.sort_by(|a, b| {
+        a.0.partial_cmp(&b.0)
+            .expect("finite")
+            .then(a.1.partial_cmp(&b.1).expect("finite"))
+    });
+    pts.dedup();
+    if pts.len() < 3 {
+        return 0.0;
+    }
+    let cross =
+        |o: Point, a: Point, b: Point| (a.0 - o.0) * (b.1 - o.1) - (a.1 - o.1) * (b.0 - o.0);
+    let mut hull: Vec<Point> = Vec::new();
+    for &p in pts.iter().chain(pts.iter().rev()) {
+        while hull.len() >= 2 && cross(hull[hull.len() - 2], hull[hull.len() - 1], p) <= 0.0 {
+            hull.pop();
+        }
+        hull.push(p);
+    }
+    hull.pop();
+    let hull_area = (0..hull.len())
+        .map(|i| {
+            let next = hull[(i + 1) % hull.len()];
+            hull[i].0 * next.1 - next.0 * hull[i].1
+        })
+        .sum::<f64>()
+        .abs()
+        / 2.0;
+    let loop_area = (0..points.len())
+        .map(|i| {
+            let next = points[(i + 1) % points.len()];
+            points[i].0 * next.1 - next.0 * points[i].1
+        })
+        .sum::<f64>()
+        .abs()
+        / 2.0;
+    if hull_area <= 0.0 {
+        0.0
+    } else {
+        loop_area / hull_area
+    }
+}
+
+/// Choose the cheapest faithful representation of one traced loop:
+/// original segments, elliptical arcs, straight lines, or a whole
+/// ellipse, by dynamic programming over segment spans.
+fn primitive_optimize(start: Point, segments: &[crate::Segment]) -> (Point, Vec<crate::Segment>) {
+    if segments.len() < 3 {
+        return (start, segments.to_vec());
+    }
+    // Sampled points per segment and loop orientation.
+    let mut sampled: Vec<Vec<Point>> = Vec::with_capacity(segments.len());
+    let mut current = start;
+    for &segment in segments {
+        sampled.push(sample_one_segment(current, segment));
+        current = segment.end();
+    }
+    let all_points: Vec<Point> = sampled.iter().flat_map(|s| s.iter().cloned()).collect();
+    let signed_area: f64 = (0..all_points.len())
+        .map(|i| {
+            let next = all_points[(i + 1) % all_points.len()];
+            all_points[i].0 * next.1 - next.0 * all_points[i].1
+        })
+        .sum();
+    let clockwise = signed_area > 0.0;
+
+    // Whole-loop ellipse: egg, yolk, eye patch, round head island.
+    if let Some(e) = fit_ellipse(&all_points) {
+        let loop_area = signed_area.abs() / 2.0;
+        let ellipse_area = std::f64::consts::PI * e.a * e.b;
+        if e.rms <= 0.9
+            && e.max_err <= 1.8
+            && e.a.min(e.b) >= 6.0
+            && (0.88..=1.12).contains(&(loop_area / ellipse_area))
+            && convexity(&all_points) >= 0.92
+        {
+            let sign = if clockwise { 1.0 } else { -1.0 };
+            let start_angle = ellipse_angle(&e, start);
+            let new_start = ellipse_point(&e, start_angle);
+            let mid = ellipse_point(&e, start_angle + sign * std::f64::consts::PI);
+            let arc = |end: Point| crate::Segment::Arc {
+                rx: e.a,
+                ry: e.b,
+                rotation_deg: e.theta.to_degrees(),
+                large_arc: false,
+                sweep: clockwise,
+                end,
+            };
+            return (new_start, vec![arc(mid), arc(new_start)]);
+        }
+    }
+
+    let n = segments.len();
+    let segment_cost = |segment: crate::Segment| match segment {
+        crate::Segment::Line(_) => 10.0,
+        crate::Segment::Quad(..) => 20.0,
+        crate::Segment::Cubic(..) => 30.0,
+        crate::Segment::Arc { .. } => 26.0,
+    };
+    let mut all_vertices = vec![start];
+    for segment in segments {
+        all_vertices.push(segment.end());
+    }
+    let vertices_of = |i: usize| all_vertices[i];
+    // dp[i] = cheapest cost for segments[i..]; choice[i] = (next, replacement).
+    let mut dp = vec![f64::INFINITY; n + 1];
+    let mut choice: Vec<Option<(usize, Option<crate::Segment>)>> = vec![None; n];
+    dp[n] = 0.0;
+    for i in (0..n).rev() {
+        // Keep the original segment.
+        let mut best = segment_cost(segments[i]) + dp[i + 1];
+        let mut best_choice = (i + 1, None);
+        // Primitive spans.
+        let max_span = (n - i).min(14);
+        let mut span_points: Vec<Point> = Vec::new();
+        for span in 1..=max_span {
+            let seg_points = &sampled[i + span - 1];
+            if span == 1 {
+                span_points.extend_from_slice(seg_points);
+            } else {
+                span_points.extend_from_slice(&seg_points[1..]);
+            }
+            if span_points.len() < 6 {
+                continue;
+            }
+            for candidate in [
+                if span >= 2 {
+                    arc_candidate(
+                        &span_points,
+                        clockwise,
+                        vertices_of(i),
+                        vertices_of(i + span),
+                    )
+                } else {
+                    None
+                },
+                if span >= 2 {
+                    line_candidate(&span_points)
+                } else {
+                    None
+                },
+            ]
+            .into_iter()
+            .flatten()
+            {
+                let total = candidate.1 + dp[i + span];
+                if total < best {
+                    best = total;
+                    best_choice = (i + span, Some(candidate.0));
+                }
+            }
+        }
+        dp[i] = best;
+        choice[i] = Some(best_choice);
+    }
+    let mut result = Vec::new();
+    let mut i = 0;
+    while i < n {
+        let (next, replacement) = choice[i].expect("dp filled");
+        match replacement {
+            Some(segment) => result.push(segment),
+            None => result.push(segments[i]),
+        }
+        i = next;
+    }
+    (start, result)
+}
+
+/// Morphological closing (3x3 dilate, then erode): fills one-pixel
+/// notches in a mask boundary — the frayed fringe quantization noise
+/// leaves along the outline — without moving the boundary overall or
+/// breaking thin strokes the way opening would.
+fn close_mask(mask: &[bool], w: usize, h: usize) -> Vec<bool> {
+    let mut dilated = vec![false; w * h];
+    for y in 0..h {
+        for x in 0..w {
+            if mask[y * w + x] {
+                for dy in -1isize..=1 {
+                    for dx in -1isize..=1 {
+                        let ny = y as isize + dy;
+                        let nx = x as isize + dx;
+                        if ny >= 0 && ny < h as isize && nx >= 0 && nx < w as isize {
+                            dilated[ny as usize * w + nx as usize] = true;
+                        }
+                    }
+                }
+            }
+        }
+    }
+    let mut closed = vec![false; w * h];
+    for y in 0..h {
+        for x in 0..w {
+            let mut all = true;
+            for dy in -1isize..=1 {
+                for dx in -1isize..=1 {
+                    let ny = y as isize + dy;
+                    let nx = x as isize + dx;
+                    if ny < 0
+                        || ny >= h as isize
+                        || nx < 0
+                        || nx >= w as isize
+                        || !dilated[ny as usize * w + nx as usize]
+                    {
+                        all = false;
+                    }
+                }
+            }
+            closed[y * w + x] = all;
+        }
+    }
+    closed
+}
+
+/// 3x3 majority filter: a pixel joins the mask when at least five of
+/// its nine neighbours are in it. Removes one-pixel protrusions and
+/// notches along antialiased boundaries (the frayed outline fringe)
+/// while strokes three or more pixels wide survive.
+fn majority_mask(mask: &[bool], w: usize, h: usize) -> Vec<bool> {
+    let mut out = vec![false; w * h];
+    for y in 0..h {
+        for x in 0..w {
+            let mut count = 0usize;
+            for dy in -1isize..=1 {
+                for dx in -1isize..=1 {
+                    let ny = y as isize + dy;
+                    let nx = x as isize + dx;
+                    if ny >= 0
+                        && ny < h as isize
+                        && nx >= 0
+                        && nx < w as isize
+                        && mask[ny as usize * w + nx as usize]
+                    {
+                        count += 1;
+                    }
+                }
+            }
+            out[y * w + x] = count >= 5;
+        }
+    }
+    out
+}
+
 /// Trace one binary mask with the Macumba Mono core. Returns (path data,
 /// segment count, sampled polygons for render-back).
 fn trace_mask(
@@ -604,10 +1183,59 @@ fn trace_mask(
     mono_config: &MonoConfig,
     cleanup_area: u32,
 ) -> (String, usize, Vec<Vec<Point>>) {
+    // Crop to the mask bounding box (plus margin for the morphology)
+    // so per-component tracing does not scan the whole canvas for
+    // every small region.
+    let (mut min_x, mut min_y, mut max_x, mut max_y) = (w, h, 0usize, 0usize);
+    for y in 0..h {
+        for x in 0..w {
+            if mask[y * w + x] {
+                min_x = min_x.min(x);
+                min_y = min_y.min(y);
+                max_x = max_x.max(x + 1);
+                max_y = max_y.max(y + 1);
+            }
+        }
+    }
+    if max_x == 0 {
+        return (String::new(), 0, Vec::new());
+    }
+    let margin = 3usize;
+    let x0 = min_x.saturating_sub(margin);
+    let y0 = min_y.saturating_sub(margin);
+    let x1 = (max_x + margin).min(w);
+    let y1 = (max_y + margin).min(h);
+    if x0 > 0 || y0 > 0 || x1 < w || y1 < h {
+        let cropped: Vec<bool> = (y0..y1)
+            .flat_map(|y| (x0..x1).map(move |x| mask[y * w + x]))
+            .collect();
+        let offset_transform = |x: f64, y: f64| transform(x + x0 as f64, y + y0 as f64);
+        return trace_mask_inner(
+            &cropped,
+            x1 - x0,
+            y1 - y0,
+            &offset_transform,
+            mono_config,
+            cleanup_area,
+        );
+    }
+    trace_mask_inner(mask, w, h, transform, mono_config, cleanup_area)
+}
+
+fn trace_mask_inner(
+    mask: &[bool],
+    w: usize,
+    h: usize,
+    transform: &dyn Fn(f64, f64) -> Point,
+    mono_config: &MonoConfig,
+    cleanup_area: u32,
+) -> (String, usize, Vec<Vec<Point>>) {
     let cleaned;
+    let closed;
     let mask = if cleanup_area > 0 {
         cleaned = clean_mask(mask, w, h, cleanup_area, (cleanup_area / 2).max(4), true).0;
-        &cleaned
+        closed = close_mask(&majority_mask(&cleaned, w, h), w, h);
+        &closed
     } else {
         mask
     };
@@ -635,6 +1263,7 @@ fn trace_mask(
             continue;
         }
         let (start, segments, _vertices, _info) = optimal_loop_path(&scaled, mono_config);
+        let (start, segments) = primitive_optimize(start, &segments);
         if mono_config.compact_path {
             let (q_start, q_segments) =
                 quantize_segments(start, &segments, mono_config.compact_precision);
@@ -923,16 +1552,27 @@ pub fn convert_color(image: &Image<'_>, config: &ColorConfig) -> Result<Output, 
     let mut segment_count = 0usize;
     let mut used_colors: Vec<String> = Vec::new();
     let tuck_guard = erode(&foreground, w, h, 2);
-    let areas: Vec<usize> = (0..palette.len())
-        .map(|index| label_map.iter().filter(|&&v| v == index as i32).count())
-        .collect();
-    let mut order: Vec<usize> = (0..palette.len()).collect();
-    order.sort_by_key(|&index| std::cmp::Reverse(areas[index])); // stable, like Python
-    for index in order {
+    // Layers are per connected component, drawn largest first, so a
+    // small detail component (an eye patch) lands on top of the large
+    // region it sits in (the face) instead of being cut by that
+    // region's smoothed boundary wobble. Sorting by total color area
+    // put the dark-grey arms+ears+patches under the white face and
+    // flattened the eye-patch ovals.
+    let mut components: Vec<(usize, usize, Vec<bool>)> = Vec::new();
+    for index in 0..palette.len() {
         let mask: Vec<bool> = label_map.iter().map(|&v| v == index as i32).collect();
         if !mask.iter().any(|&m| m) {
             continue;
         }
+        let (labels, areas, _) = label_components(&mask, w, h, true);
+        for (component, &area) in areas.iter().enumerate() {
+            let label = (component + 1) as i32;
+            let component_mask: Vec<bool> = labels.iter().map(|&v| v == label).collect();
+            components.push((area, index, component_mask));
+        }
+    }
+    components.sort_by_key(|&(area, _, _)| std::cmp::Reverse(area));
+    for (_area, index, mask) in components {
         // Tuck under the outline only: dilation may enter outline
         // pixels (so no white gap opens between fill and contour),
         // never other fills. Dilating into neighbouring fills made
@@ -954,7 +1594,9 @@ pub fn convert_color(image: &Image<'_>, config: &ColorConfig) -> Result<Output, 
             continue;
         }
         let color = hex(&palette[index]);
-        used_colors.push(color.clone());
+        if !used_colors.contains(&color) {
+            used_colors.push(color.clone());
+        }
         layers.push((color, path, polygons));
         segment_count += segments;
     }
@@ -1169,4 +1811,65 @@ pub fn convert_color(image: &Image<'_>, config: &ColorConfig) -> Result<Output, 
         color_mae: round_to(color_mae, 3),
     };
     Ok(Output { svg, report })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::Segment;
+
+    fn ellipse_points(center: Point, a: f64, b: f64, theta: f64, count: usize) -> Vec<Point> {
+        let e = Ellipse {
+            center,
+            a,
+            b,
+            theta,
+            rms: 0.0,
+            max_err: 0.0,
+        };
+        (0..count)
+            .map(|i| ellipse_point(&e, i as f64 / count as f64 * 2.0 * std::f64::consts::PI))
+            .collect()
+    }
+
+    #[test]
+    fn ellipse_fit_recovers_parameters() {
+        let points = ellipse_points((200.0, 180.0), 90.0, 55.0, 0.6, 72);
+        let e = fit_ellipse(&points).expect("fit succeeds");
+        assert!((e.center.0 - 200.0).abs() < 1.0);
+        assert!((e.center.1 - 180.0).abs() < 1.0);
+        assert!((e.a - 90.0).abs() < 2.0);
+        assert!((e.b - 55.0).abs() < 2.0);
+        assert!(e.rms < 0.1);
+    }
+
+    #[test]
+    fn oval_loop_becomes_two_arcs() {
+        let points = ellipse_points((256.0, 256.0), 100.0, 70.0, -0.4, 36);
+        let segments: Vec<Segment> = points[1..]
+            .iter()
+            .chain(points.first())
+            .map(|&p| Segment::Line(p))
+            .collect();
+        let (_start, optimized) = primitive_optimize(points[0], &segments);
+        assert_eq!(optimized.len(), 2);
+        assert!(optimized.iter().all(|s| matches!(s, Segment::Arc { .. })));
+    }
+
+    #[test]
+    fn square_loop_stays_lines() {
+        let corners = [
+            (100.0, 100.0),
+            (300.0, 100.0),
+            (300.0, 300.0),
+            (100.0, 300.0),
+        ];
+        let segments: Vec<Segment> = corners[1..]
+            .iter()
+            .chain(corners.first())
+            .map(|&p| Segment::Line(p))
+            .collect();
+        let (_start, optimized) = primitive_optimize(corners[0], &segments);
+        assert!(optimized.iter().all(|s| matches!(s, Segment::Line(_))));
+    }
 }

@@ -35,12 +35,58 @@ pub(crate) fn segment_tangents(start: Point, segment: Segment) -> (Point, Point)
             (c1.0 - start.0, c1.1 - start.1),
             (end.0 - c2.0, end.1 - c2.1),
         ),
+        Segment::Arc {
+            rx,
+            ry,
+            rotation_deg,
+            large_arc,
+            sweep,
+            end,
+        } => {
+            let sampled = crate::arc_center(start, rx, ry, rotation_deg, large_arc, sweep, end)
+                .map(|(center, start_angle, sweep_angle)| {
+                    (
+                        crate::arc_point(
+                            center,
+                            rx,
+                            ry,
+                            rotation_deg,
+                            start_angle + sweep_angle * 0.05,
+                        ),
+                        crate::arc_point(
+                            center,
+                            rx,
+                            ry,
+                            rotation_deg,
+                            start_angle + sweep_angle * 0.95,
+                        ),
+                    )
+                })
+                .unwrap_or((end, start));
+            (
+                (sampled.0 .0 - start.0, sampled.0 .1 - start.1),
+                (end.0 - sampled.1 .0, end.1 - sampled.1 .1),
+            )
+        }
     }
 }
 
 pub(crate) fn to_cubic(start: Point, segment: Segment) -> Segment {
     match segment {
         Segment::Cubic(..) => segment,
+        // Arcs only appear after Mono merging (Color primitive
+        // optimizer), so this is a defensive approximation.
+        Segment::Arc { end, .. } => Segment::Cubic(
+            (
+                start.0 + (end.0 - start.0) / 3.0,
+                start.1 + (end.1 - start.1) / 3.0,
+            ),
+            (
+                start.0 + 2.0 * (end.0 - start.0) / 3.0,
+                start.1 + 2.0 * (end.1 - start.1) / 3.0,
+            ),
+            end,
+        ),
         Segment::Quad(control, end) => Segment::Cubic(
             (
                 start.0 + 2.0 / 3.0 * (control.0 - start.0),
@@ -439,6 +485,21 @@ pub(crate) fn quantize_segments(
             Segment::Cubic(c1, c2, end) => {
                 Segment::Cubic(point(c1, step), point(c2, step), point(end, step))
             }
+            Segment::Arc {
+                rx,
+                ry,
+                rotation_deg,
+                large_arc,
+                sweep,
+                end,
+            } => Segment::Arc {
+                rx: quantize(rx, step),
+                ry: quantize(ry, step),
+                rotation_deg: quantize(rotation_deg, 0.1),
+                large_arc,
+                sweep,
+                end: point(end, step),
+            },
         })
         .collect();
     (point(start, step), quantized)
@@ -556,6 +617,32 @@ pub(crate) fn compact_path_data(start: Point, segments: &[Segment], step: f64) -
                     }
                 }
             }
+            Segment::Arc {
+                rx,
+                ry,
+                rotation_deg,
+                large_arc,
+                sweep,
+                ..
+            } => {
+                let flags = format!("{} {}", u8::from(large_arc), u8::from(sweep));
+                candidates.push(format!(
+                    "A{} {} {} {} {}",
+                    fmt(rx),
+                    fmt(ry),
+                    fmt(rotation_deg),
+                    flags,
+                    absolute(&[end])
+                ));
+                candidates.push(format!(
+                    "a{} {} {} {} {}",
+                    fmt(rx),
+                    fmt(ry),
+                    fmt(rotation_deg),
+                    flags,
+                    relative(&[end], current)
+                ));
+            }
             Segment::Cubic(c1, c2, _) => {
                 candidates.push(format!("C{}", absolute(&[c1, c2, end])));
                 candidates.push(format!("c{}", relative(&[c1, c2, end], current)));
@@ -611,6 +698,25 @@ pub(crate) fn segments_path_data(start: Point, segments: &[Segment]) -> String {
                     format_number(c1.1),
                     format_number(c2.0),
                     format_number(c2.1),
+                    format_number(end.0),
+                    format_number(end.1)
+                ));
+            }
+            Segment::Arc {
+                rx,
+                ry,
+                rotation_deg,
+                large_arc,
+                sweep,
+                end,
+            } => {
+                path.push_str(&format!(
+                    "A{} {} {} {} {} {} {}",
+                    format_number(rx),
+                    format_number(ry),
+                    format_number(rotation_deg),
+                    u8::from(large_arc),
+                    u8::from(sweep),
                     format_number(end.0),
                     format_number(end.1)
                 ));

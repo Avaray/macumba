@@ -231,9 +231,9 @@ impl Default for ColorConfig {
             // little looser than Mono without cutting corners across
             // the pixel staircase.
             mono: MonoConfig {
-                optimal_curve_deviation: 1.2,
-                continuity_tolerance: 2.0,
-                compact_precision: 0.2,
+                optimal_curve_deviation: 0.7,
+                continuity_tolerance: 1.6,
+                compact_precision: 0.1,
                 ..MonoConfig::default()
             },
         }
@@ -321,14 +321,106 @@ pub enum Segment {
     Line(Point),
     Quad(Point, Point),
     Cubic(Point, Point, Point),
+    /// Elliptical arc (SVG `A` command), produced by the Color
+    /// primitive optimizer when a run of curve segments lies on one
+    /// ellipse (egg, round head, eye patch, balloon).
+    Arc {
+        rx: f64,
+        ry: f64,
+        rotation_deg: f64,
+        large_arc: bool,
+        sweep: bool,
+        end: Point,
+    },
 }
 
 impl Segment {
     pub fn end(&self) -> Point {
         match *self {
             Segment::Line(p) | Segment::Quad(_, p) | Segment::Cubic(_, _, p) => p,
+            Segment::Arc { end, .. } => end,
         }
     }
+}
+
+/// Center parameterization of an elliptical arc (SVG 1.1 F.6.5):
+/// returns (center, start angle, sweep angle) in radians, or `None`
+/// for a degenerate arc. Radii are scaled up when too small to reach
+/// both endpoints, exactly like an SVG renderer.
+pub(crate) fn arc_center(
+    start: Point,
+    rx: f64,
+    ry: f64,
+    rotation_deg: f64,
+    large_arc: bool,
+    sweep: bool,
+    end: Point,
+) -> Option<(Point, f64, f64)> {
+    if rx <= 0.0 || ry <= 0.0 || start == end {
+        return None;
+    }
+    let phi = rotation_deg.to_radians();
+    let (sin_phi, cos_phi) = phi.sin_cos();
+    let dx = (start.0 - end.0) / 2.0;
+    let dy = (start.1 - end.1) / 2.0;
+    let x1 = cos_phi * dx + sin_phi * dy;
+    let y1 = -sin_phi * dx + cos_phi * dy;
+    let (mut rx, mut ry) = (rx, ry);
+    let lambda = x1 * x1 / (rx * rx) + y1 * y1 / (ry * ry);
+    if lambda > 1.0 {
+        let scale = lambda.sqrt();
+        rx *= scale;
+        ry *= scale;
+    }
+    let num = (rx * rx * ry * ry - rx * rx * y1 * y1 - ry * ry * x1 * x1).max(0.0);
+    let den = rx * rx * y1 * y1 + ry * ry * x1 * x1;
+    if den == 0.0 {
+        return None;
+    }
+    let mut co = (num / den).sqrt();
+    if large_arc == sweep {
+        co = -co;
+    }
+    let cx1 = co * rx * y1 / ry;
+    let cy1 = -co * ry * x1 / rx;
+    let center = (
+        cos_phi * cx1 - sin_phi * cy1 + (start.0 + end.0) / 2.0,
+        sin_phi * cx1 + cos_phi * cy1 + (start.1 + end.1) / 2.0,
+    );
+    let angle = |ux: f64, uy: f64, vx: f64, vy: f64| {
+        let dot = ux * vx + uy * vy;
+        let len = (ux * ux + uy * uy).sqrt() * (vx * vx + vy * vy).sqrt();
+        let mut a = (dot / len).clamp(-1.0, 1.0).acos();
+        if ux * vy - uy * vx < 0.0 {
+            a = -a;
+        }
+        a
+    };
+    let start_angle = angle(1.0, 0.0, (x1 - cx1) / rx, (y1 - cy1) / ry);
+    let mut sweep_angle = angle(
+        (x1 - cx1) / rx,
+        (y1 - cy1) / ry,
+        (-x1 - cx1) / rx,
+        (-y1 - cy1) / ry,
+    );
+    if !sweep && sweep_angle > 0.0 {
+        sweep_angle -= 2.0 * std::f64::consts::PI;
+    } else if sweep && sweep_angle < 0.0 {
+        sweep_angle += 2.0 * std::f64::consts::PI;
+    }
+    Some((center, start_angle, sweep_angle))
+}
+
+/// Point on an elliptical arc at parameter angle `theta` (radians,
+/// in the ellipse's rotated frame).
+pub(crate) fn arc_point(center: Point, rx: f64, ry: f64, rotation_deg: f64, theta: f64) -> Point {
+    let phi = rotation_deg.to_radians();
+    let (sin_phi, cos_phi) = phi.sin_cos();
+    let (sin_t, cos_t) = theta.sin_cos();
+    (
+        center.0 + rx * cos_t * cos_phi - ry * sin_t * sin_phi,
+        center.1 + rx * cos_t * sin_phi + ry * sin_t * cos_phi,
+    )
 }
 
 pub(crate) fn validate(image: &Image<'_>) -> Result<(), Error> {
