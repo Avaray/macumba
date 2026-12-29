@@ -183,5 +183,5 @@ println!("IoU {}", output.report.render_back_iou);
 
 - Black-and-white silhouette or pictogram, one color, negative-space details → `mono`.
 - Flat illustration with a handful of solid colors and a dark outline → `color` (work in progress; expect larger files and occasional lost fine detail).
-- Photos, gradients, logos with text, general line art → neither; macumba is specialized for silhouettes and flat graphics.
+- Photos and gradients → not macumba; keep them raster, or use VTracer if they must be vector. One-color logos → `mono`, flat color logos → `color`, complex logos and general line art → VTracer.
 - Recommended: defaults for icon sets (normalization gives every icon the same square canvas and padding); `--preserve-framing` when the source composition must stay as-is. For `color`, keep `--min-region-area 100`; lower it only if fine detail disappears, and avoid 200 — it eats textures.
