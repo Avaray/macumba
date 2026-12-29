@@ -867,7 +867,9 @@ fn arc_candidate(
         sweep: clockwise,
         end,
     };
-    let cost = 26.0 + 140.0 * e.rms + 20.0 * e.max_err + (jump - 25.0).max(0.0) * 0.8;
+    // Visual cost, as in line_candidate: error and tangent jumps
+    // outweigh encoded size.
+    let cost = 26.0 + 280.0 * e.rms + 40.0 * e.max_err + (jump - 20.0).max(0.0) * 1.6;
     Some((segment, cost))
 }
 
@@ -878,19 +880,43 @@ fn line_candidate(points: &[Point]) -> Option<(crate::Segment, f64)> {
     if length < 16.0 {
         return None;
     }
+    // Total-least-squares line through all span points: the chord
+    // endpoints may sit off the true straight edge by a pixel of
+    // staircase, which a chord-error test punishes even for a
+    // perfectly straight boundary.
+    let n = points.len() as f64;
+    let centroid = (
+        points.iter().map(|p| p.0).sum::<f64>() / n,
+        points.iter().map(|p| p.1).sum::<f64>() / n,
+    );
+    let (mut sxx, mut syy, mut sxy) = (0.0, 0.0, 0.0);
+    for p in points {
+        let dx = p.0 - centroid.0;
+        let dy = p.1 - centroid.1;
+        sxx += dx * dx;
+        syy += dy * dy;
+        sxy += dx * dy;
+    }
+    let theta = 0.5 * (2.0 * sxy).atan2(sxx - syy);
+    let line_dir = (theta.cos(), theta.sin());
     let mut max_err = 0.0f64;
     let mut sum_sq = 0.0;
     for &p in points {
-        let err = ((end.0 - start.0) * (start.1 - p.1) - (start.0 - p.0) * (end.1 - start.1)).abs()
-            / length;
+        let err = ((p.0 - centroid.0) * line_dir.1 - (p.1 - centroid.1) * line_dir.0).abs();
         max_err = max_err.max(err);
         sum_sq += err * err;
     }
     let rms = (sum_sq / points.len() as f64).sqrt();
-    if rms > 0.3 || max_err > 0.8 {
+    if rms > 0.4 || max_err > 1.0 {
         return None;
     }
-    Some((crate::Segment::Line(end), 10.0 + 60.0 * rms))
+    // Visual cost: geometric error is what the eye sees, so it
+    // outweighs encoded size in the DP choice (quality outranks
+    // file size; measured 2026-12-29 on the 59 color fixtures).
+    Some((
+        crate::Segment::Line(end),
+        10.0 + 150.0 * rms + 25.0 * max_err,
+    ))
 }
 
 fn sample_one_segment(start: Point, segment: crate::Segment) -> Vec<Point> {
@@ -1055,6 +1081,28 @@ fn primitive_optimize(start: Point, segments: &[crate::Segment]) -> (Point, Vec<
             }
             if span_points.len() < 6 {
                 continue;
+            }
+            // Corner protection: a replacement span must not swallow
+            // a sharp interior vertex, or the arc/line fit rounds
+            // the corner away.
+            if span >= 2 {
+                let mut sharp = false;
+                for v in i + 1..i + span {
+                    let a = vertices_of(v - 1);
+                    let b = vertices_of(v);
+                    let c = vertices_of(v + 1);
+                    let v1 = (b.0 - a.0, b.1 - a.1);
+                    let v2 = (c.0 - b.0, c.1 - b.1);
+                    let len =
+                        (v1.0 * v1.0 + v1.1 * v1.1).sqrt() * (v2.0 * v2.0 + v2.1 * v2.1).sqrt();
+                    if len > 0.0 && (v1.0 * v2.0 + v1.1 * v2.1) / len < 0.5 {
+                        sharp = true;
+                        break;
+                    }
+                }
+                if sharp {
+                    continue;
+                }
             }
             for candidate in [
                 if span >= 2 {
