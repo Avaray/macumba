@@ -8,6 +8,7 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
+- `docs/comparison.md` mono examples now include Potrace and VTracer results on the same five graphics (images, per-graphic size/commands/IoU and medians), and all example SVGs in `docs/images/` carry a white background (black fill for Mono) so they stay visible on GitHub's dark theme; presentation only, engine output unchanged.
 - Documentation reorganized: outdated `docs/architecture.md` and `docs/roadmap.md` removed, new `docs/usage.md` (installation, CLI, Python, JavaScript/WebAssembly and Rust interfaces) and `docs/comparison.md` (Potrace/VTracer comparison, Mono and Color statistics, examples in `docs/images/mono/` and `docs/images/color/`); README comparison section replaced by links to the new docs and the Tailwind mention dropped.
 
 ## [0.2.1] - 2026-12-28
