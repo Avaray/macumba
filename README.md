@@ -51,9 +51,6 @@ JavaScript / WebAssembly:
 
 - [Usage](docs/usage.md) — installation and the CLI, Python,
   JavaScript/WebAssembly and Rust interfaces.
-- [Comparison](docs/comparison.md) — how macumba compares to
-  Potrace and VTracer in its niche, with measured statistics and
-  examples.
 
 ## License
 

@@ -216,4 +216,4 @@ SVG string plus the quality report out.
   → `color` (work in progress; expect larger files and occasional
   lost fine detail).
 - Photos, gradients, logos with text, general line art → neither;
-  macumba is specialized, see [comparison.md](comparison.md).
+  macumba is specialized for silhouettes and flat graphics.
