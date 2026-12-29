@@ -40,14 +40,18 @@ Speed: the Rust Mono engine converts a 512×512 pictogram in about
 28 ms, so batch conversion of icon sets is effectively instant, in
 the CLI, Python and the browser alike.
 
-### Mono example
+### Mono examples
 
-Source PNG (left) and macumba Mono SVG (right, 1,763 bytes, one
-`currentColor` path). The SVG scales losslessly — open it and zoom.
+Source PNGs and macumba Mono SVGs (one `currentColor` path each).
+The SVGs scale losslessly — open one and zoom.
 
-| source | macumba Mono |
-|---|---|
-| <img src="../tests/fixtures/mono-24/input/stylo-mono-sft-diverse_20261226-221443-763f_00009.png" width="256" alt="Mono-pictogram source PNG"> | <img src="images/mono/mono-example.svg" width="256" alt="macumba Mono SVG output"> |
+| subject | source | macumba Mono | SVG size |
+|---|---|---|---|
+| Fisherman | <img src="../tests/fixtures/mono-24/input/stylo-mono-sft-diverse_20261226-211518-c018_00013.png" width="220" alt="Fisherman source PNG"> | <img src="images/mono/mono-fisherman.svg" width="220" alt="Fisherman, macumba Mono SVG"> | 3,717 B |
+| Cat | <img src="../tests/fixtures/mono-24/input/stylo-mono-sft-diverse_20261226-213348-0bd8_00019.png" width="220" alt="Cat source PNG"> | <img src="images/mono/mono-cat.svg" width="220" alt="Cat, macumba Mono SVG"> | 3,384 B |
+| Hug | <img src="../tests/fixtures/mono-24/input/stylo-mono-sft-diverse_20261226-221443-763f_00009.png" width="220" alt="Hug source PNG"> | <img src="images/mono/mono-hug.svg" width="220" alt="Hug, macumba Mono SVG"> | 1,763 B |
+| Light bulb | <img src="../tests/fixtures/mono-24/input/stylo-mono-sft-diverse_20261226-222259-574b_00016.png" width="220" alt="Light bulb source PNG"> | <img src="images/mono/mono-lightbulb.svg" width="220" alt="Light bulb, macumba Mono SVG"> | 1,850 B |
+| City traffic | <img src="../tests/fixtures/mono-24/input/stylo-mono-sft-diverse_20261226-230759-33b9_00004.png" width="220" alt="City traffic source PNG"> | <img src="images/mono/mono-city-traffic.svg" width="220" alt="City traffic, macumba Mono SVG"> | 5,565 B |
 
 ## Color: flat graphics
 
@@ -80,20 +84,16 @@ graphics with solid colors and a clear outline work best.
 
 ### Color examples
 
-Source PNGs (left) and Macumba Color SVGs (right).
+Source PNGs and Macumba Color SVGs. The panda's eyes survive thanks
+to semantic detail protection.
 
-Ramen — 26,868 bytes, silhouette IoU 0.9916, color MAE 11.34:
-
-| source | Macumba Color |
-|---|---|
-| <img src="../tests/fixtures/color/stylo-flat_20261227-214841-d09f_a-bowl-of-ramen-with-wavy-noodles-lifted-by-chopsticks_00001.png" width="256" alt="Flat ramen illustration source PNG"> | <img src="images/color/color-ramen.svg" width="256" alt="Macumba Color SVG output, ramen"> |
-
-Panda — 19,985 bytes, silhouette IoU 0.9913, color MAE 5.60. The eyes
-survive thanks to semantic detail protection:
-
-| source | Macumba Color |
-|---|---|
-| <img src="../tests/fixtures/color/stylo-flat_20261227-213534-61a4_a-black-and-white-panda-eating-green-bamboo-stalks-4_00001.png" width="256" alt="Flat panda illustration source PNG"> | <img src="images/color/color-panda.svg" width="256" alt="Macumba Color SVG output, panda"> |
+| subject | source | Macumba Color | SVG size | silhouette IoU | color MAE |
+|---|---|---|---|---|---|
+| Ramen | <img src="../tests/fixtures/color/stylo-flat_20261227-214841-d09f_a-bowl-of-ramen-with-wavy-noodles-lifted-by-chopsticks_00001.png" width="220" alt="Ramen source PNG"> | <img src="images/color/color-ramen.svg" width="220" alt="Ramen, Macumba Color SVG"> | 26,868 B | 0.9916 | 11.34 |
+| Panda | <img src="../tests/fixtures/color/stylo-flat_20261227-213534-61a4_a-black-and-white-panda-eating-green-bamboo-stalks-4_00001.png" width="220" alt="Panda source PNG"> | <img src="images/color/color-panda.svg" width="220" alt="Panda, Macumba Color SVG"> | 19,985 B | 0.9913 | 5.60 |
+| Hot-air balloon | <img src="../tests/fixtures/color/stylo-flat_20261227-213534-61a4_a-hot-air-balloon-with-red-3_00001.png" width="220" alt="Hot-air balloon source PNG"> | <img src="images/color/color-hot-air-balloon.svg" width="220" alt="Hot-air balloon, Macumba Color SVG"> | 7,359 B | 0.9916 | 8.21 |
+| Lighthouse | <img src="../tests/fixtures/color/stylo-flat_20261227-214841-d09f_a-red-and-white-striped-lighthouse-on-grey-rocks-beside-teal_00001.png" width="220" alt="Lighthouse source PNG"> | <img src="images/color/color-lighthouse.svg" width="220" alt="Lighthouse, Macumba Color SVG"> | 11,107 B | 0.9912 | 8.28 |
+| Wizard | <img src="../tests/fixtures/color/stylo-flat_20261227-214841-d09f_a-wizard-in-a-purple-star-patterned-robe-and-pointed-hat-hol-2_00001.png" width="220" alt="Wizard source PNG"> | <img src="images/color/color-wizard.svg" width="220" alt="Wizard, Macumba Color SVG"> | 17,938 B | 0.9912 | 9.81 |
 
 ## When to use what
 
