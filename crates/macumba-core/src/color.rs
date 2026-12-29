@@ -300,7 +300,7 @@ fn merge_small_regions(
                         }
                     }
                 }
-                if any {
+                {
                     // np.bincount(values).argmax(): first maximum wins.
                     let mut target = 0usize;
                     for (index, &count) in counts.iter().enumerate().skip(1) {
@@ -331,14 +331,29 @@ fn merge_small_regions(
                         let dominant_share = counts[target] as f64 / border_neighbours as f64;
                         let contrast = dist2(&palette[color], &palette[target]).sqrt();
                         if outline_share >= 0.75
-                            || (area >= 25 && dominant_share >= 0.6 && contrast >= 60.0)
+                            || (any && area >= 25 && dominant_share >= 0.6 && contrast >= 60.0)
                         {
                             protected += 1;
                             continue;
                         }
                     }
+                    // Antialiased fringe pixels along the outer contour
+                    // touch only outline and background, never a fill:
+                    // they used to survive as hundreds of tiny dark/grey
+                    // components traced as extra blobs outside the
+                    // outline (panda arms). Absorb them into the
+                    // outline they fringe; isolated specks with no
+                    // outline neighbour are background noise.
+                    let fringe_brightness = palette[color].iter().cloned().fold(0.0f64, f64::max);
+                    let new_label = if any {
+                        target as i32
+                    } else if outline_neighbours > 0 && fringe_brightness <= 110.0 {
+                        -2
+                    } else {
+                        -1
+                    };
                     for &index in indices {
-                        label_map[index] = target as i32;
+                        label_map[index] = new_label;
                     }
                     changed = true;
                 }
@@ -585,7 +600,9 @@ fn smooth_loop(pts: &[Point], strength: f64) -> Vec<Point> {
                 1.0
             };
             let corner = ((0.85 - cos) / 0.85).clamp(0.0, 1.0);
-            let alpha = strength * thin * (1.0 - 0.85 * corner);
+            // Cap at 1: alpha above 1 overshoots the Gaussian mean and
+            // serrates the boundary instead of smoothing it.
+            let alpha = (strength * thin * (1.0 - 0.85 * corner)).min(1.0);
             (
                 pts[i].0 + alpha * (gx - pts[i].0),
                 pts[i].1 + alpha * (gy - pts[i].1),
@@ -907,16 +924,28 @@ fn line_candidate(points: &[Point]) -> Option<(crate::Segment, f64)> {
         sum_sq += err * err;
     }
     let rms = (sum_sq / points.len() as f64).sqrt();
-    if rms > 0.4 || max_err > 1.0 {
+    // Long near-axis runs (penguin foot bottom, lighthouse band
+    // edges) are straight in the source but their traced boundary
+    // wobbles by a pixel or two from antialiased fringe absorption;
+    // a stricter gate leaves that wobble as a visible arc/step.
+    let axis_aligned = line_dir.0.abs() > 0.998 || line_dir.1.abs() > 0.998;
+    let (rms_gate, max_gate) = if axis_aligned && length >= 40.0 {
+        (0.7, 1.6)
+    } else {
+        (0.18, 0.5)
+    };
+    if rms > rms_gate || max_err > max_gate {
         return None;
     }
     // Visual cost: geometric error is what the eye sees, so it
     // outweighs encoded size in the DP choice (quality outranks
     // file size; measured 2026-12-29 on the 59 color fixtures).
-    Some((
-        crate::Segment::Line(end),
-        10.0 + 150.0 * rms + 25.0 * max_err,
-    ))
+    let cost = if axis_aligned && length >= 40.0 {
+        10.0 + 30.0 * rms + 5.0 * max_err
+    } else {
+        10.0 + 150.0 * rms + 25.0 * max_err
+    };
+    Some((crate::Segment::Line(end), cost))
 }
 
 fn sample_one_segment(start: Point, segment: crate::Segment) -> Vec<Point> {
@@ -1070,7 +1099,7 @@ fn primitive_optimize(start: Point, segments: &[crate::Segment]) -> (Point, Vec<
         let mut best = segment_cost(segments[i]) + dp[i + 1];
         let mut best_choice = (i + 1, None);
         // Primitive spans.
-        let max_span = (n - i).min(14);
+        let max_span = (n - i).min(24);
         let mut span_points: Vec<Point> = Vec::new();
         for span in 1..=max_span {
             let seg_points = &sampled[i + span - 1];
@@ -1229,6 +1258,75 @@ struct TraceOptions<'a> {
     cleanup_area: u32,
     smooth_strength: f64,
     morphology: bool,
+    snap_axis: bool,
+}
+
+/// Snap long near-axis boundary runs flat. A flat foot bottom or a
+/// lighthouse band edge is straight in the source, but antialiased
+/// fringe absorption makes the traced boundary wobble by a pixel or
+/// two, which reads as a strange arc at zoom (penguin feet). A run
+/// of at least 44 units whose cross-axis range stays within 1.4
+/// units while travelling monotonically is straightened to its
+/// median cross-axis coordinate; genuinely curved boundaries exceed
+/// the range quickly and are untouched.
+fn snap_axis_runs(pts: &mut [Point]) {
+    let n = pts.len();
+    if n < 40 {
+        return;
+    }
+    for axis in 0..2 {
+        let coord = |p: Point| if axis == 0 { p.1 } else { p.0 };
+        let travel = |p: Point| if axis == 0 { p.0 } else { p.1 };
+        let mut snapped = vec![false; n];
+        let mut i = 0usize;
+        while i < n {
+            if snapped[i] {
+                i += 1;
+                continue;
+            }
+            // Grow a run from i while the cross-axis range and
+            // monotonic travel hold.
+            let mut lo = coord(pts[i]);
+            let mut hi = lo;
+            let mut dir = 0.0f64;
+            let mut j = i;
+            while j + 1 < i + n {
+                let next = pts[(j + 1) % n];
+                let step = travel(next) - travel(pts[j % n]);
+                if step.abs() > 0.01 {
+                    if dir == 0.0 {
+                        dir = step.signum();
+                    } else if step.signum() != dir {
+                        break;
+                    }
+                }
+                let c = coord(next);
+                if hi.max(c) - lo.min(c) > 1.4 {
+                    break;
+                }
+                lo = lo.min(c);
+                hi = hi.max(c);
+                j += 1;
+            }
+            let span = (travel(pts[j % n]) - travel(pts[i])).abs();
+            if j > i && span >= 44.0 {
+                let mut values: Vec<f64> = (i..=j).map(|k| coord(pts[k % n])).collect();
+                let mid = median(&mut values);
+                for k in i..=j {
+                    let p = &mut pts[k % n];
+                    if axis == 0 {
+                        p.1 = mid;
+                    } else {
+                        p.0 = mid;
+                    }
+                    snapped[k % n] = true;
+                }
+                i = j + 1;
+            } else {
+                i += 1;
+            }
+        }
+    }
 }
 
 /// Trace one binary mask with the Macumba Mono core. Returns (path data,
@@ -1305,7 +1403,10 @@ fn trace_mask_inner(
             continue;
         }
         let smoothed = smooth_loop(&loop_pts, options.smooth_strength);
-        let scaled: Vec<Point> = smoothed.iter().map(|&(x, y)| transform(x, y)).collect();
+        let mut scaled: Vec<Point> = smoothed.iter().map(|&(x, y)| transform(x, y)).collect();
+        if options.snap_axis {
+            snap_axis_runs(&mut scaled);
+        }
         let area = (0..scaled.len())
             .map(|i| {
                 let next = scaled[(i + 1) % scaled.len()];
@@ -1665,6 +1766,7 @@ pub fn convert_color(image: &Image<'_>, config: &ColorConfig) -> Result<Output, 
                 cleanup_area: config.cleanup_area,
                 smooth_strength: 1.0,
                 morphology: true,
+                snap_axis: false,
             },
         );
         if path.is_empty() {
@@ -1700,7 +1802,7 @@ pub fn convert_color(image: &Image<'_>, config: &ColorConfig) -> Result<Output, 
         // so its outer edge does not wobble (panda arms).
         let outline_mono = {
             let mut c = mono_config.clone();
-            c.optimal_curve_deviation = 0.35;
+            c.optimal_curve_deviation = 0.2;
             c
         };
         let (path, segments, polygons) = trace_mask(
@@ -1713,6 +1815,7 @@ pub fn convert_color(image: &Image<'_>, config: &ColorConfig) -> Result<Output, 
                 cleanup_area: config.cleanup_area,
                 smooth_strength: 1.8,
                 morphology: false,
+                snap_axis: true,
             },
         );
         if !path.is_empty() {
@@ -1748,6 +1851,7 @@ pub fn convert_color(image: &Image<'_>, config: &ColorConfig) -> Result<Output, 
             cleanup_area: 0,
             smooth_strength: 1.0,
             morphology: false,
+            snap_axis: false,
         },
     );
     let fill_count = layers.len() - usize::from(has_outline_layer);

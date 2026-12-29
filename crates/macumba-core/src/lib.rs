@@ -225,13 +225,13 @@ impl Default for ColorConfig {
             min_region_area: 100,
             semantic_detail_protection: true,
             cleanup_area: 12,
-            tuck_pixels: 1,
+            tuck_pixels: 2,
             // Region boundaries are subpixel-smoothed before tracing
             // (see color::smooth_loop), so curve fitting can be a
             // little looser than Mono without cutting corners across
             // the pixel staircase.
             mono: MonoConfig {
-                optimal_curve_deviation: 0.7,
+                optimal_curve_deviation: 0.4,
                 continuity_tolerance: 1.6,
                 compact_precision: 0.1,
                 ..MonoConfig::default()
