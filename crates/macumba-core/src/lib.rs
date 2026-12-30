@@ -5,10 +5,10 @@
 //! The same code backs the CLI, the Python module (`macumba-svg` on PyPI)
 //! and the WebAssembly package (`macumba` on npm).
 //!
-//! Both engines are faithful Rust ports of the Python references
-//! (Macumba Mono v2.4.0, Macumba Color v0.1.0). Mono is gated by
-//! byte-identical output on the golden mono-24 fixture set; Color by
-//! synthetic in-code tests until the author's own color fixtures land.
+//! Macumba Mono is the v3.0.0 engine (Potrace-direction fitting,
+//! accepted by Dawid on zoomed visual comparison 2026-12-30);
+//! Macumba Color is the flat engine. Mono is gated by the golden
+//! mono-24 fixture set; Color by the author's flat fixtures.
 
 use std::fmt;
 
@@ -22,8 +22,8 @@ mod port_b;
 mod port_c;
 
 pub const ALGORITHM_NAME: &str = "Macumba";
-/// Public project version. The pre-publication Python engines were
-/// Mono v2.4.0 and Color v0.1.0; public releases start at 0.1.0.
+/// Public project version. The Mono engine is v3.0.0; the package
+/// version is independent of engine versions.
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
 
 /// Borrowed RGBA raster, `width * height * 4` bytes, row-major.
@@ -49,7 +49,7 @@ impl Engine {
     }
 }
 
-/// Mono config. Defaults match the Macumba Mono v2.4.0 preset.
+/// Mono config. Defaults match the Macumba Mono v3.0.0 preset.
 #[derive(Debug, Clone, PartialEq)]
 #[cfg_attr(feature = "serde", derive(serde::Deserialize))]
 #[cfg_attr(
@@ -98,6 +98,11 @@ pub struct MonoConfig {
     pub fair_curve: bool,
     pub fair_curve_tolerance: f64,
     pub fair_curve_window: f64,
+    /// Potrace-style fitting (test branch): optimal polygon, vertex
+    /// adjustment, corner detection on the simplified polygon,
+    /// Catmull-Rom smoothing and opticurve merging refit to the
+    /// boundary chain. Smoothness first; no IoU gate.
+    pub potrace_fit: bool,
     pub mdl_merge_tolerance: f64,
     pub mdl_merge_weight: f64,
     pub intent_dp_byte_weight: f64,
@@ -136,14 +141,14 @@ impl Default for MonoConfig {
             simplify_epsilon: 1.0,
             smooth: true,
             corner_detection: true,
-            corner_angle: 115.0,
+            corner_angle: 130.0,
             limit_curve_offset: true,
             max_curve_offset: 2.0,
             segment_length_smoothing: true,
             bezier_fitting: true,
             render_back_selection: true,
             optimal_path: true,
-            optimal_path_penalty: 1.1,
+            optimal_path_penalty: 25.0,
             optimal_path_max_span: 400,
             optimal_curve_deviation: 0.7,
             continuity: true,
@@ -151,7 +156,7 @@ impl Default for MonoConfig {
             continuity_min_run: 10.0,
             compact_path: true,
             compact_precision: 0.1,
-            mdl_merge: false,
+            mdl_merge: true,
             curve_fairness: true,
             fairness_iou_budget: 0.005,
             intent_dp: false,
@@ -160,10 +165,11 @@ impl Default for MonoConfig {
             collection_grammar: false,
             small_size_polish: false,
             fair_curve: true,
-            fair_curve_tolerance: 1.6,
+            fair_curve_tolerance: 3.2,
             fair_curve_window: 12.0,
-            mdl_merge_tolerance: 0.9,
-            mdl_merge_weight: 0.5,
+            potrace_fit: true,
+            mdl_merge_tolerance: 2.5,
+            mdl_merge_weight: 0.2,
             intent_dp_byte_weight: 1.5,
             intent_dp_curvature_weight: 0.05,
             intent_dp_coverage: false,
@@ -562,7 +568,7 @@ fn mono_paint(config: &MonoConfig) -> Result<(String, Option<String>, String), E
 }
 
 /// Convert a black-and-white silhouette / mono-pictogram raster to SVG.
-/// Faithful Rust port of the Python Macumba Mono v2.4.0 engine, gated by
+/// Macumba Mono v3.0.0 engine, gated by
 /// byte-identical output on the golden mono-24 fixture set. Opt-in
 /// candidates that never passed their gate (intent DP, coverage/SDF,
 /// collection grammar, small-size polish) return `NotImplemented`.
@@ -690,7 +696,21 @@ pub fn convert_mono(image: &Image<'_>, config: &MonoConfig) -> Result<Output, Er
                 )
             })
             .collect();
-        let (mut start, mut segments, simplified, iou) = if config.optimal_path {
+        let (mut start, mut segments, simplified, iou) = if config.optimal_path
+            && config.potrace_fit
+        {
+            let (start, segments, simplified) = port_b::potrace_loop_path(&scaled, config);
+            let iou = if config.render_back_selection {
+                port_b::loop_iou(
+                    &scaled,
+                    &port_b::sample_segments(start, &segments),
+                    config.canvas_size,
+                )
+            } else {
+                1.0
+            };
+            (start, segments, simplified, iou)
+        } else if config.optimal_path {
             let (start, segments, simplified, info) = port_b::optimal_loop_path(&scaled, config);
             continuity_accepted_loops += usize::from(info.continuity_accepted);
             continuity_repairs += info.continuity_repairs;
@@ -711,7 +731,7 @@ pub fn convert_mono(image: &Image<'_>, config: &MonoConfig) -> Result<Output, Er
                 port_b::choose_loop_path(&scaled, &simplified, config);
             (start, segments, simplified, iou)
         };
-        if config.mdl_merge {
+        if config.mdl_merge && !config.potrace_fit {
             let (s, segs, _merges) = port_c::mdl_merge_loop(&scaled, start, segments, config);
             start = s;
             segments = segs;
@@ -820,7 +840,7 @@ mod tests {
     }
 
     #[test]
-    fn default_config_matches_mono_v240_preset() {
+    fn default_config_matches_fewer_commands_preset() {
         let c = MonoConfig::default();
         assert_eq!(c.canvas_size, 512);
         assert_eq!(c.padding_ratio, 0.0625);
@@ -828,7 +848,9 @@ mod tests {
         assert_eq!(c.min_hole_area, 12);
         assert_eq!(c.simplify_epsilon, 1.0);
         assert!(c.fair_curve && c.continuity && c.semantic_detail_protection);
-        assert!(!c.mdl_merge && !c.intent_dp && !c.coverage_sdf);
+        assert!(c.mdl_merge && !c.intent_dp && !c.coverage_sdf);
+        assert_eq!(c.optimal_path_penalty, 25.0);
+        assert!(c.potrace_fit);
     }
 
     #[test]

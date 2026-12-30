@@ -1,10 +1,10 @@
-//! Golden parity gate: Rust Mono output must be byte-identical to the
-//! Python Macumba Mono v2.4.0 reference on Dawid's mono-24 fixture set.
+//! Golden gate: Macumba Mono v3.0.0 output must match the golden
+//! SVGs on Dawid's mono-24 fixture set.
 use macumba_core::{convert_mono, Image, MonoConfig};
 use std::path::PathBuf;
 
 #[test]
-fn mono24_byte_identical_to_python_v240() {
+fn mono24_matches_golden_v300() {
     let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../tests/fixtures/mono-24");
     let expected: serde_json::Value =
         serde_json::from_str(&std::fs::read_to_string(root.join("expected.json")).unwrap())

@@ -447,7 +447,7 @@ pub(crate) fn mdl_merge_loop(
         &sample_segments(new_start, &new_segments),
         config.canvas_size,
     );
-    if after_iou < before_iou - 0.0015 {
+    if after_iou < before_iou - 0.006 {
         return (original_start, original_segments, 0);
     }
     if tangent_jump_count(new_start, &new_segments)

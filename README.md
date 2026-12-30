@@ -8,7 +8,7 @@ Black magic for silhouettes. macumba is a vectorizer specialized for mono-pictog
 
 Two engines:
 
-- **Macumba Mono** — black-and-white silhouettes and mono-pictograms. One path, `fill="currentColor"`, `fill-rule="evenodd"`.
+- **Macumba Mono** (v3.0.0) — black-and-white silhouettes and mono-pictograms, smooth Potrace-direction curves. One path, `fill="currentColor"`, `fill-rule="evenodd"`.
 - **Macumba Color** — flat color graphics with thick outlines, quantized palette, layered regions, outline on top. Work in progress, still unstable.
 
 Available as a [CLI](https://github.com/Avaray/macumba/releases), a [Rust library](https://crates.io/crates/macumba-core), a [Python package](https://pypi.org/project/macumba-svg), a [WASM/npm package](https://www.npmjs.com/package/macumba) for the browser, and an [online demo](https://dav.one/macumba/).
@@ -19,7 +19,7 @@ Available as a [CLI](https://github.com/Avaray/macumba/releases), a [Rust librar
     pip install macumba-svg
     npm install macumba
 
-Pre-built binaries (`macumba-linux-amd64`, `macumba-linux-arm64`, `macumba-windows-amd64.exe`) are available on GitHub Releases.
+Pre-built binaries (`macumba-linux-amd64`, `macumba-linux-arm64`, `macumba-linux-armv7`, `macumba-windows-amd64.exe`, `macumba-windows-arm64.exe`) are available on GitHub Releases.
 
 ## Usage
 

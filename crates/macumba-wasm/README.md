@@ -1,18 +1,13 @@
 # Macumba
 
-Black magic for silhouettes. Macumba turns AI-generated pictograms and
-flat illustrations into clean, small, icon-ready SVG.
+Black magic for silhouettes. Macumba turns AI-generated pictograms and flat illustrations into clean, small, icon-ready SVG.
 
 Two engines:
 
-- **Macumba Mono** — black-and-white silhouettes and mono-pictograms.
-  One path, `fill="currentColor"`, `fill-rule="evenodd"`, Tailwind-ready.
-- **Macumba Color** — flat color graphics with thick outlines,
-  quantized palette, layered regions, outline on top.
+- **Macumba Mono** — black-and-white silhouettes and mono-pictograms. One path, `fill="currentColor"`, `fill-rule="evenodd"`, Tailwind-ready.
+- **Macumba Color** — flat color graphics with thick outlines, quantized palette, layered regions, outline on top.
 
-Macumba is specialized, not a general-purpose vectorizer. It cleans up
-AI raster noise, preserves negative space, normalizes padding and
-viewBox, and reports quality metrics for every conversion.
+Macumba is specialized, not a general-purpose vectorizer. It cleans up AI raster noise, preserves negative space, normalizes padding and viewBox, and reports quality metrics for every conversion.
 
 ## Install
 
@@ -20,8 +15,7 @@ viewBox, and reports quality metrics for every conversion.
     pip install macumba-svg
     npm install macumba
 
-Pre-built binaries are available on GitHub Releases.
-Try it in the browser: https://dav.one/macumba/
+Pre-built binaries are available on GitHub Releases. Try it in the browser: https://dav.one/macumba/
 
 ## Usage
 
@@ -44,16 +38,7 @@ JavaScript / WebAssembly:
 
 ## Status
 
-Stage 4 (0.1.0, unreleased): monorepo, Rust core with both engines,
-parallel CLI and Python package (`macumba-svg`, CLI parity, type stubs).
-Macumba Mono (optimal-path DP, continuity, fair-curve, semantic detail
-protection, compact serializer) is at byte parity with the Python
-v2.4.0 reference on the golden mono-24 fixture set (24/24). Macumba
-Color (outline separation, deterministic k-means palette, region
-merging, fills tucked under the outline) is a faithful port of the
-Python v0.1.0 reference, gated by synthetic in-code tests; golden
-color fixtures will use the author's own graphics. CLI, Python and
-WASM bindings share the core.
+Macumba Mono v3.0.0 (Potrace-direction fitting: optimal polygon, corners on the simplified polygon, Hermite smoothing, opticurve) and Macumba Color (shared-boundary mosaic, VTracer-model spline fitting), gated by the golden mono-24 and flat fixture sets. CLI, Python and WASM bindings share the Rust core.
 
 ## License
 

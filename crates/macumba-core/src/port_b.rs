@@ -1718,3 +1718,299 @@ pub(crate) fn choose_loop_path(
     let (_, start, segments) = candidates.swap_remove(best_index);
     (start, segments, best_name, best_iou)
 }
+
+/// Cubic with fixed endpoints and tangent directions; control
+/// distances by least squares against the boundary chain.
+fn fit_hermite(chain: &[Point], start: Point, end: Point, t0: Point, t1: Point) -> Segment {
+    let mut params = vec![0.0f64];
+    for pair in chain.windows(2) {
+        params.push(params[params.len() - 1] + dist(pair[0], pair[1]));
+    }
+    let total = params[params.len() - 1].max(1e-9);
+    let (mut s11, mut s12, mut s22) = (0.0, 0.0, 0.0);
+    let (mut r1, mut r2) = (0.0, 0.0);
+    for (p, &s) in chain.iter().zip(&params) {
+        let t = s / total;
+        let mt = 1.0 - t;
+        let b1 = 3.0 * mt * mt * t;
+        let b2 = 3.0 * mt * t * t;
+        // control1 = start + a*t0, control2 = end - b*t1
+        let rhs = (
+            p.0 - mt.powi(3) * start.0 - t.powi(3) * end.0 - b1 * start.0 - b2 * end.0,
+            p.1 - mt.powi(3) * start.1 - t.powi(3) * end.1 - b1 * start.1 - b2 * end.1,
+        );
+        let u = (b1 * t0.0, b1 * t0.1);
+        let v = (-b2 * t1.0, -b2 * t1.1);
+        s11 += u.0 * u.0 + u.1 * u.1;
+        s12 += u.0 * v.0 + u.1 * v.1;
+        s22 += v.0 * v.0 + v.1 * v.1;
+        r1 += u.0 * rhs.0 + u.1 * rhs.1;
+        r2 += v.0 * rhs.0 + v.1 * rhs.1;
+    }
+    let det = s11 * s22 - s12 * s12;
+    let chord = dist(start, end);
+    let (a, b) = if det.abs() < 1e-12 {
+        (chord / 3.0, chord / 3.0)
+    } else {
+        (
+            ((r1 * s22 - r2 * s12) / det).clamp(0.0, chord),
+            ((s11 * r2 - s12 * r1) / det).clamp(0.0, chord),
+        )
+    };
+    Segment::Cubic(
+        (start.0 + a * t0.0, start.1 + a * t0.1),
+        (end.0 - b * t1.0, end.1 - b * t1.1),
+        end,
+    )
+}
+
+/// Potrace-style loop fitting (test branch).
+///
+/// Order of operations follows Potrace: optimal polygon first, corner
+/// detection on the simplified polygon (not on pixel staircase),
+/// vertex adjustment off the staircase, smoothing with shared
+/// tangents everywhere except real corners, then opticurve merging
+/// where each merged cubic is refit to the boundary chain. No IoU
+/// gate: smoothness is the point, fidelity is bounded by the merge
+/// tolerance (`mdl_merge_tolerance`) alone.
+pub(crate) fn potrace_loop_path(
+    loop_pts: &[Point],
+    config: &MonoConfig,
+) -> (Point, Vec<Segment>, Vec<Point>) {
+    let scale = config.canvas_size as f64 / 512.0;
+    let n = loop_pts.len();
+    if n < 4 {
+        let start = loop_pts.first().copied().unwrap_or((0.0, 0.0));
+        let segments = loop_pts[1..].iter().map(|&p| Segment::Line(p)).collect();
+        return (start, segments, loop_pts.to_vec());
+    }
+    let steps: Vec<f64> = (0..n)
+        .map(|i| dist(loop_pts[i], loop_pts[(i + 1) % n]))
+        .collect();
+    let mean_step = steps.iter().sum::<f64>() / n as f64;
+    let penalty = config.optimal_path_penalty * scale * scale * mean_step;
+    let indices = optimal_polygon_indices(loop_pts, penalty, config.optimal_path_max_span as usize);
+    let m = indices.len();
+    let raw: Vec<Point> = indices.iter().map(|&i| loop_pts[i]).collect();
+    // Corner detection on the simplified polygon: turn angle between
+    // polygon edges. `corner_angle` is the interior angle below which
+    // a vertex stays a corner (115 deg interior = 65 deg turn).
+    let turn_threshold = 180.0 - config.corner_angle;
+    let corner: Vec<bool> = (0..m)
+        .map(|i| {
+            let prev = raw[(i + m - 1) % m];
+            let v = raw[i];
+            let next = raw[(i + 1) % m];
+            let turn = angle_difference(
+                direction_angle((v.0 - prev.0, v.1 - prev.1)),
+                direction_angle((next.0 - v.0, next.1 - v.1)),
+            )
+            .abs();
+            turn >= turn_threshold
+        })
+        .collect();
+    // Vertex adjustment: smooth vertices move to the fair (Savitzky-
+    // Golay) estimate of the boundary, corners stay put. The loop is
+    // tripled so anchors and tangents near index 0 wrap correctly
+    // instead of seeing a truncated neighbourhood.
+    let extended: Vec<Point> = loop_pts.iter().copied().cycle().take(3 * n).collect();
+    let vertices: Vec<Point> = (0..m)
+        .map(|i| {
+            if corner[i] {
+                raw[i]
+            } else {
+                fair_anchor(&extended, indices[i] + n, scale, config.fair_curve_window)
+            }
+        })
+        .collect();
+    // Shared tangent at a polygon vertex. Potrace derives tangents
+    // from the simplified polygon, not from a boundary window: a
+    // window crossing a corner bends the tangent of a straight edge
+    // toward the corner and rounds it, while the neighbour chord of
+    // the adjusted polygon follows the arc on smooth stretches and
+    // stays collinear on straight ones. Corners take the chord
+    // direction of their span.
+    let tangent_at = |position: usize, chord: Point| -> Point {
+        if corner[position] {
+            chord
+        } else {
+            let prev = vertices[(position + m - 1) % m];
+            let next = vertices[(position + 1) % m];
+            unit((next.0 - prev.0, next.1 - prev.1))
+        }
+    };
+
+    #[derive(Clone)]
+    struct Span {
+        first: usize,
+        last: usize,
+        start: Point,
+        end: Point,
+        segment: Segment,
+        corner_start: bool,
+        corner_end: bool,
+        tangent_start: Point,
+        tangent_end: Point,
+    }
+    let chain_deviation = |chain: &[Point]| -> f64 {
+        if chain.len() < 3 {
+            return 0.0;
+        }
+        let a = chain[0];
+        let b = chain[chain.len() - 1];
+        let chord = (b.0 - a.0, b.1 - a.1);
+        let len = chord.0.hypot(chord.1);
+        if len == 0.0 {
+            return 0.0;
+        }
+        chain
+            .iter()
+            .map(|p| ((p.0 - a.0) * chord.1 - (p.1 - a.1) * chord.0).abs() / len)
+            .fold(0.0, f64::max)
+    };
+    // Net heading turn along a chain, in degrees. A shallow arc can
+    // stay within a pixel of its chord yet turn steadily in one
+    // direction; a straight edge's staircase headings oscillate and
+    // cancel. Deviation alone therefore misclassifies long shallow
+    // arcs (a shoulder) as straight lines and flattens them.
+    let chain_net_turn = |chain: &[Point]| -> f64 {
+        if chain.len() < 4 {
+            return 0.0;
+        }
+        // Angle between the two half-chords. Headings measured over a
+        // few boundary steps are staircase noise; half-chords average
+        // it out while keeping the steady turn of a shallow arc.
+        let mid = chain[chain.len() / 2];
+        let heading = |a: Point, b: Point| direction_angle((b.0 - a.0, b.1 - a.1));
+        angle_difference(heading(chain[0], mid), heading(mid, chain[chain.len() - 1]))
+    };
+    // A span becomes a straight line only when the boundary neither
+    // deviates from its chord beyond staircase noise nor turns
+    // steadily. Potrace fits a curve by default and lets collinear
+    // control points make it straight; classifying shallow arcs as
+    // lines by chord deviation alone facets exactly the arcs that
+    // should stay round, because each polygon span of a
+    // large-radius arc deviates little from its chord while the arc
+    // as a whole turns steadily. A rotated rectangle edge deviates
+    // just as much (staircase) but does not turn, so the turn test
+    // is what separates the two.
+    let is_straight = |chain: &[Point], _chord_len: f64| -> bool {
+        chain_deviation(chain) < 0.3 * scale && chain_net_turn(chain) < 5.0
+    };
+    let mut spans: Vec<Span> = (0..m)
+        .map(|i| {
+            let j = (i + 1) % m;
+            let chain = chain_between(loop_pts, indices[i], indices[j]);
+            let chord_len = dist(vertices[i], vertices[j]);
+            let segment = if is_straight(&chain, chord_len) {
+                Segment::Line(vertices[j])
+            } else {
+                // Hermite span: tangent directions predicted from the
+                // boundary on both sides of each vertex (shared by
+                // neighbouring spans, so G1 except at corners), control
+                // distances fitted by least squares to the chain. This
+                // stays on the boundary where Catmull-Rom sagged.
+                let chord = unit((vertices[j].0 - vertices[i].0, vertices[j].1 - vertices[i].1));
+                let t_out = tangent_at(i, chord);
+                let t_in = tangent_at(j, chord);
+                fit_hermite(&chain, vertices[i], vertices[j], t_out, t_in)
+            };
+            let chord = unit((vertices[j].0 - vertices[i].0, vertices[j].1 - vertices[i].1));
+            Span {
+                first: indices[i],
+                last: indices[j],
+                start: vertices[i],
+                end: vertices[j],
+                segment,
+                corner_start: corner[i],
+                corner_end: corner[j],
+                tangent_start: tangent_at(i, chord),
+                tangent_end: tangent_at(j, chord),
+            }
+        })
+        .collect();
+
+    // Opticurve: greedily merge adjacent spans across non-corner
+    // vertices, smallest refit error first, within tolerance.
+    // Small loops (windows, eyes) get a proportionally smaller merge
+    // tolerance: 2.5 px is nothing on a silhouette and everything on
+    // an 8 px window.
+    let (mut min_x, mut min_y, mut max_x, mut max_y) = (
+        f64::INFINITY,
+        f64::INFINITY,
+        f64::NEG_INFINITY,
+        f64::NEG_INFINITY,
+    );
+    for &(x, y) in loop_pts {
+        min_x = min_x.min(x);
+        min_y = min_y.min(y);
+        max_x = max_x.max(x);
+        max_y = max_y.max(y);
+    }
+    let loop_dim = (max_x - min_x).max(max_y - min_y);
+    let tolerance = config.mdl_merge_tolerance * scale * (loop_dim / (60.0 * scale)).min(1.0);
+    let merge_error = |a: &Span, b: &Span| -> Option<(f64, Segment)> {
+        if a.corner_end || b.corner_start {
+            return None;
+        }
+        let chain = chain_between(loop_pts, a.first, b.last);
+        if chain.len() < 3 {
+            return None;
+        }
+        let long_line =
+            |s: &Span| matches!(s.segment, Segment::Line(_)) && dist(s.start, s.end) > 25.0 * scale;
+        let segment = if is_straight(&chain, dist(a.start, b.end)) {
+            Segment::Line(b.end)
+        } else if long_line(a) || long_line(b) {
+            // A long straight edge (arm, wall) must not bow into a
+            // curve through merging.
+            return None;
+        } else {
+            // Refit with the shared predicted tangents at both ends,
+            // not free control points: a free least-squares cubic can
+            // flatten or wiggle a shallow arc while staying within
+            // the merge tolerance, and it breaks G1 with the spans
+            // that remain on either side.
+            fit_hermite(&chain, a.start, b.end, a.tangent_start, b.tangent_end)
+        };
+        let sampled = sample_segments(a.start, &[segment]);
+        let error = chain
+            .iter()
+            .map(|p| {
+                sampled
+                    .iter()
+                    .map(|s| dist(*p, *s))
+                    .fold(f64::INFINITY, f64::min)
+            })
+            .fold(0.0, f64::max);
+        if error <= tolerance {
+            Some((error, segment))
+        } else {
+            None
+        }
+    };
+    while spans.len() > 4 {
+        let mut best: Option<(usize, f64, Segment)> = None;
+        for i in 0..spans.len() {
+            let j = (i + 1) % spans.len();
+            if j == 0 {
+                continue; // keep start vertex fixed
+            }
+            if let Some((error, segment)) = merge_error(&spans[i], &spans[j]) {
+                if best.as_ref().is_none_or(|(_, e, _)| error < *e) {
+                    best = Some((i, error, segment));
+                }
+            }
+        }
+        let Some((i, _, segment)) = best else { break };
+        let b = spans.remove(i + 1);
+        spans[i].last = b.last;
+        spans[i].end = b.end;
+        spans[i].segment = segment;
+        spans[i].corner_end = b.corner_end;
+        spans[i].tangent_end = b.tangent_end;
+    }
+    let start = spans[0].start;
+    let segments: Vec<Segment> = spans.iter().map(|s| s.segment).collect();
+    (start, segments, vertices)
+}

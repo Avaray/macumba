@@ -1,6 +1,6 @@
 {
  "engine": "Macumba Color",
- "algorithm_version": "0.2.2",
+ "algorithm_version": "0.3.0",
  "note": "Author's own MOSS flat generations, 512x512 opaque RGB.",
  "files": [
   {
